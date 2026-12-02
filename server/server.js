@@ -174,12 +174,14 @@ module.exports = { createHandler, cleanName };
 
 if (require.main === module) {
   const { Pool } = require('pg');
-  if (!process.env.DATABASE_URL) {
-    console.error('Set DATABASE_URL, e.g. postgres://USER:PASSWORD@HOST:5432/default');
+  // Either DATABASE_URL, or the standard libpq variables read by `pg`:
+  // PGHOST, PGPORT, PGUSER, PGPASSWORD, PGDATABASE (no URL-encoding of the password needed).
+  if (!process.env.DATABASE_URL && !process.env.PGHOST) {
+    console.error('Set PGHOST/PGPORT/PGUSER/PGPASSWORD/PGDATABASE (or DATABASE_URL=postgres://USER:PASSWORD@HOST:5432/default)');
     process.exit(1);
   }
   const pool = new Pool({
-    connectionString: process.env.DATABASE_URL,
+    connectionString: process.env.DATABASE_URL || undefined,
     max: 5,
     connectionTimeoutMillis: 5000,
     ssl: process.env.PGSSL === '1' ? { rejectUnauthorized: false } : undefined,
