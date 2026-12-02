@@ -1,0 +1,556 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>راز جنگل | Secret of the Forest</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none}
+html,body{margin:0;height:100%;overflow:hidden;background:#07121c;color:#f3efe0;font-family:Tahoma,"Segoe UI",system-ui,sans-serif;touch-action:none}
+canvas{display:block;position:fixed;inset:0;width:100%;height:100%;touch-action:none}
+.ui{position:fixed;pointer-events:none}
+#top{top:8px;left:8px;right:8px;display:flex;gap:8px;justify-content:space-between;align-items:flex-start;direction:ltr}
+.card{pointer-events:none;background:rgba(10,24,34,.72);border:2px solid rgba(255,255,255,.12);border-radius:14px;padding:6px 10px;min-width:118px;backdrop-filter:blur(4px);transition:.25s;direction:inherit}
+.card.act{border-color:#ffd166;box-shadow:0 0 18px rgba(255,209,102,.45);transform:scale(1.04)}
+.card .nm{font-size:13px;opacity:.9;display:flex;align-items:center;gap:6px}
+.card .dot{width:10px;height:10px;border-radius:50%}
+.card .want{font-size:34px;line-height:1.15;text-align:center}
+.card .pr{display:flex;gap:4px;justify-content:center}
+.card .pr i{width:12px;height:12px;border-radius:50%;background:rgba(255,255,255,.16)}
+.card .pr i.on{background:#ffd166;box-shadow:0 0 6px #ffd166}
+#btns{display:flex;flex-direction:column;gap:6px;pointer-events:auto}
+.sm{pointer-events:auto;cursor:pointer;background:rgba(10,24,34,.72);border:2px solid rgba(255,255,255,.18);color:#fff;border-radius:10px;padding:6px 10px;font-size:14px;font-family:inherit}
+#toast{left:0;right:0;bottom:104px;text-align:center;font-size:18px;padding:0 12px;text-shadow:0 2px 6px #000;transition:.2s}
+#toast span{background:rgba(10,24,34,.78);padding:6px 14px;border-radius:20px;display:inline-block}
+#bottom{left:0;right:0;bottom:18px;display:flex;justify-content:center}
+#roll{pointer-events:auto;cursor:pointer;font-family:inherit;font-size:22px;font-weight:bold;color:#2a1a00;background:linear-gradient(#ffe08a,#ffb703);border:0;border-radius:40px;padding:14px 38px;box-shadow:0 6px 0 #b27a00,0 10px 20px rgba(0,0,0,.4);transition:transform .08s}
+#roll:active{transform:translateY(4px);box-shadow:0 2px 0 #b27a00}
+#roll[disabled]{opacity:.0;pointer-events:none}
+#dice{left:0;right:0;top:34%;text-align:center;font-size:110px;font-weight:bold;text-shadow:0 0 30px #ffd166,0 4px 0 #000;opacity:0;transition:opacity .15s}
+#dice.show{opacity:1}
+.ov{position:fixed;inset:0;background:radial-gradient(circle at 50% 40%,rgba(8,30,40,.78),rgba(3,8,14,.95));display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:20px;text-align:center;z-index:5}
+.ov.hide{display:none}
+.ov h1{margin:0;font-size:clamp(38px,9vw,70px);color:#ffd166;text-shadow:0 0 30px rgba(255,183,3,.5)}
+.ov p{margin:0;max-width:430px;line-height:1.9;opacity:.92;font-size:16px}
+.ov .row{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+.big{cursor:pointer;font-family:inherit;font-size:20px;font-weight:bold;color:#2a1a00;background:linear-gradient(#ffe08a,#ffb703);border:0;border-radius:40px;padding:12px 34px;box-shadow:0 5px 0 #b27a00}
+.dif{cursor:pointer;font-family:inherit;font-size:16px;color:#fff;background:rgba(255,255,255,.08);border:2px solid rgba(255,255,255,.25);border-radius:12px;padding:8px 16px}
+.dif.on{border-color:#ffd166;background:rgba(255,209,102,.22)}
+</style>
+</head>
+<body>
+<div id="top" class="ui">
+  <div class="card" id="c0"></div>
+  <div id="btns"><button class="sm" id="bLang">EN</button><button class="sm" id="bSnd">🔊</button><button class="sm" id="bRst">↻</button></div>
+  <div class="card" id="c1"></div>
+</div>
+<div id="dice" class="ui"></div>
+<div id="toast" class="ui"><span></span></div>
+<div id="bottom" class="ui"><button id="roll" disabled></button></div>
+
+<div class="ov" id="start">
+  <h1 data-i="title"></h1>
+  <p data-i="sub"></p>
+  <p data-i="how"></p>
+  <div class="row" id="difs"></div>
+  <button class="big" id="play" data-i="play"></button>
+  <button class="sm" id="bLang2">EN / فارسی</button>
+</div>
+<div class="ov hide" id="end">
+  <h1 id="endT"></h1>
+  <p id="endP"></p>
+  <button class="big" id="again" data-i="again"></button>
+</div>
+
+<script src="three.min.js"></script>
+<script>
+"use strict";
+/* ============================================================
+   Secret of the Forest — 3D memory board game (three.js)
+   ============================================================ */
+const T = {
+  fa:{title:"راز جنگل",sub:"زیر هر درخت یک گنج پنهانه. به خاطر بسپار کدوم گنج زیر کدوم درخته!",
+    how:"تاس بنداز و مهره‌ات رو به یکی از دو خانه‌ی روشن ببر. اگه کنار یه درخت رسیدی، درخت بالا میره و گنج زیرش رو می‌بینی. اگه همون گنجی بود که می‌خوای، برش دار و دوباره بازی کن. اولین نفری که ۵ گنجش رو جمع کنه برنده‌ست!",
+    play:"شروع بازی",again:"دوباره",roll:"🎲 تاس بنداز",
+    easy:"آسان",normal:"معمولی",hard:"سخت",
+    you:"تو",fox:"روباه",
+    yourTurn:"نوبت توئه! تاس بنداز",foxTurn:"نوبت روباهه…",
+    pick:"یکی از دو خانه‌ی روشن رو انتخاب کن",
+    noTree:"اینجا درختی نیست!",
+    found:n=>`${n} گنجش رو پیدا کرد! 🎉`,
+    miss:"این گنجِ مورد نظر نبود",empty:"زیر این درخت چیزی نیست!",
+    bonus:"یه نوبت اضافه!",
+    spirit:"روح جنگل دو درخت رو جابه‌جا کرد! ✨",
+    win:"بردی! 🏆",lose:"روباه برد 🦊",
+    winP:"حافظه‌ات حرف نداره! جنگل رازهاش رو بهت گفت.",loseP:"این بار روباه زرنگ‌تر بود. دوباره امتحان کن!"},
+  en:{title:"Secret of the Forest",sub:"A treasure hides under every tree. Remember which is where!",
+    how:"Roll the dice and move your pawn to one of the two glowing spots. Land by a tree to lift it and peek at the treasure. If it's the one you need, take it and play again. First to collect 5 treasures wins!",
+    play:"Play",again:"Play again",roll:"🎲 Roll",
+    easy:"Easy",normal:"Normal",hard:"Hard",
+    you:"You",fox:"Fox",
+    yourTurn:"Your turn! Roll the dice",foxTurn:"Fox is thinking…",
+    pick:"Pick one of the two glowing spots",
+    noTree:"No tree here!",
+    found:n=>`${n} found a treasure! 🎉`,
+    miss:"Not the one you need",empty:"Nothing under this tree!",
+    bonus:"Bonus turn!",
+    spirit:"The Forest Spirit swapped two trees! ✨",
+    win:"You win! 🏆",lose:"The Fox wins 🦊",
+    winP:"Great memory! The forest told you its secrets.",loseP:"The Fox was sharper this time. Try again!"}
+};
+let lang = localStorage.getItem("rj_lang")||"fa";
+const t=(k,...a)=>{const v=T[lang][k];return typeof v==="function"?v(...a):v};
+let difficulty = localStorage.getItem("rj_dif")||"easy";
+const DIF={easy:{mem:.5,hint:true,swap:5},normal:{mem:.75,hint:false,swap:4},hard:{mem:.93,hint:false,swap:3}};
+
+const $=id=>document.getElementById(id);
+function applyLang(){
+  document.documentElement.lang=lang;document.documentElement.dir=lang==="fa"?"rtl":"ltr";
+  document.querySelectorAll("[data-i]").forEach(e=>e.textContent=t(e.dataset.i));
+  $("bLang").textContent=lang==="fa"?"EN":"فا";
+  $("roll").textContent=t("roll");
+  $("difs").innerHTML="";
+  for(const k of ["easy","normal","hard"]){
+    const b=document.createElement("button");b.className="dif"+(k===difficulty?" on":"");b.textContent=t(k);
+    b.onclick=()=>{difficulty=k;localStorage.setItem("rj_dif",k);applyLang()};$("difs").appendChild(b);
+  }
+  document.title=t("title");
+  if(typeof players!=="undefined")renderHUD();
+}
+function toggleLang(){lang=lang==="fa"?"en":"fa";localStorage.setItem("rj_lang",lang);applyLang()}
+$("bLang").onclick=$("bLang2").onclick=toggleLang;
+
+/* ---------- audio ---------- */
+let AC=null,sndOn=true;
+function tone(f,d=.12,type="sine",v=.12,slide=0){
+  if(!sndOn)return;try{
+    AC=AC||new (window.AudioContext||window.webkitAudioContext)();
+    const o=AC.createOscillator(),g=AC.createGain();o.type=type;o.frequency.value=f;
+    if(slide)o.frequency.exponentialRampToValueAtTime(Math.max(30,f+slide),AC.currentTime+d);
+    g.gain.setValueAtTime(v,AC.currentTime);g.gain.exponentialRampToValueAtTime(.0001,AC.currentTime+d);
+    o.connect(g).connect(AC.destination);o.start();o.stop(AC.currentTime+d);
+  }catch(e){}
+}
+const sfx={
+  roll:()=>{for(let i=0;i<5;i++)setTimeout(()=>tone(300+Math.random()*300,.05,"square",.05),i*70)},
+  step:()=>tone(220,.07,"triangle",.1),
+  lift:()=>tone(300,.4,"sine",.12,500),
+  good:()=>[523,659,784,1046].forEach((f,i)=>setTimeout(()=>tone(f,.18,"triangle",.14),i*90)),
+  bad:()=>tone(200,.3,"sawtooth",.07,-100),
+  magic:()=>[900,700,1100,800].forEach((f,i)=>setTimeout(()=>tone(f,.15,"sine",.08),i*80)),
+  win:()=>[523,659,784,1046,1318].forEach((f,i)=>setTimeout(()=>tone(f,.25,"triangle",.15),i*120))
+};
+$("bSnd").onclick=()=>{sndOn=!sndOn;$("bSnd").textContent=sndOn?"🔊":"🔇"};
+
+/* ---------- renderer / scene ---------- */
+const renderer=new THREE.WebGLRenderer({antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio||1,2));
+document.body.prepend(renderer.domElement);
+const scene=new THREE.Scene();
+scene.background=new THREE.Color(0x0a1a2b);
+scene.fog=new THREE.Fog(0x0a1a2b,32,70);
+const camera=new THREE.PerspectiveCamera(45,1,.5,200);
+let camYaw=0.4,camPitch=1.0,camDist=26;
+function layoutCam(){
+  const w=innerWidth,h=innerHeight;renderer.setSize(w,h,false);camera.aspect=w/h;
+  camDist=Math.min(70,Math.max(26,13.5/(.414*Math.min(camera.aspect,1.6))));
+  camera.updateProjectionMatrix();
+}
+addEventListener("resize",layoutCam);
+function placeCam(){
+  const c=Math.cos(camPitch)*camDist;
+  camera.position.set(Math.sin(camYaw)*c,Math.sin(camPitch)*camDist,Math.cos(camYaw)*c);
+  camera.lookAt(0,0,0.8);
+}
+
+scene.add(new THREE.HemisphereLight(0x9fc4ff,0x1b3a1f,.85));
+const moon=new THREE.DirectionalLight(0xbcd2ff,.7);moon.position.set(-10,25,8);scene.add(moon);
+const fire=new THREE.PointLight(0xffb347,1.4,22);fire.position.set(0,2.4,0);scene.add(fire);
+
+const M=(c,o={})=>new THREE.MeshLambertMaterial(Object.assign({color:c,flatShading:true},o));
+// ground
+const ground=new THREE.Mesh(new THREE.CircleGeometry(60,48),M(0x1c4a2a));
+ground.rotation.x=-Math.PI/2;scene.add(ground);
+const clearing=new THREE.Mesh(new THREE.CircleGeometry(13.5,48),M(0x2b6a38));
+clearing.rotation.x=-Math.PI/2;clearing.position.y=.02;scene.add(clearing);
+
+// board path
+const N=20,R=8.2,TREES=10,TREE_R=R+2.1;
+const nodes=[];
+const nodeGeo=new THREE.CylinderGeometry(.62,.7,.18,16);
+const ringMat=new THREE.MeshBasicMaterial({color:0xffe08a,transparent:true,opacity:.35});
+const ring=new THREE.Mesh(new THREE.TorusGeometry(R,.06,6,80),ringMat);ring.rotation.x=Math.PI/2;ring.position.y=.12;scene.add(ring);
+for(let i=0;i<N;i++){
+  const a=i/N*Math.PI*2;
+  nodes.push({i,a,x:Math.sin(a)*R,z:Math.cos(a)*R,tree:null});
+}
+// pick which nodes have trees (spread, random)
+(function(){
+  const idx=[...Array(N).keys()];
+  // guarantee decent spread: choose 10 with no 4 in a row empty
+  let ok=false,sel;
+  while(!ok){
+    sel=idx.slice().sort(()=>Math.random()-.5).slice(0,TREES).sort((a,b)=>a-b);
+    ok=true;for(let k=0;k<TREES;k++){const nx=sel[(k+1)%TREES],d=(nx-sel[k]+N)%N||N;if(d>3||d<1)ok=false}
+  }
+  sel.forEach((n,k)=>nodes[n].tree=k);
+})();
+const nodeMeshes=nodes.map(n=>{
+  const m=new THREE.Mesh(nodeGeo,M(n.tree!==null?0xd9a441:0x8a8f99));
+  m.position.set(n.x,.09,n.z);scene.add(m);return m;
+});
+
+// center crystal
+const crystal=new THREE.Mesh(new THREE.OctahedronGeometry(1.5),new THREE.MeshBasicMaterial({color:0xffc86b}));
+crystal.position.y=2.4;scene.add(crystal);
+const base=new THREE.Mesh(new THREE.CylinderGeometry(2.2,2.8,.6,8),M(0x5b5f6b));base.position.y=.3;scene.add(base);
+
+// decorative forest
+{
+  const trunkG=new THREE.CylinderGeometry(.25,.35,1.2,6),coneG=new THREE.ConeGeometry(1.5,2.6,7);
+  const trunkM=M(0x4a3020),leafMs=[M(0x14502c),M(0x1a6234),M(0x0f4326)];
+  for(let k=0;k<110;k++){
+    const a=Math.random()*Math.PI*2,r=17+Math.random()*30,s=.8+Math.random()*1.2;
+    const g=new THREE.Group();
+    const tr=new THREE.Mesh(trunkG,trunkM);tr.position.y=.6;g.add(tr);
+    for(let j=0;j<3;j++){const c=new THREE.Mesh(coneG,leafMs[(k+j)%3]);c.position.y=1.8+j*1.1;c.scale.setScalar(1-j*.22);g.add(c)}
+    g.position.set(Math.sin(a)*r,0,Math.cos(a)*r);g.scale.setScalar(s);g.rotation.y=Math.random()*6;scene.add(g);
+  }
+  // little rocks / mushrooms at the clearing edge
+  const rockG=new THREE.DodecahedronGeometry(.4,0),rockM=M(0x6b7280);
+  for(let k=0;k<26;k++){const a=Math.random()*6.28,r=12.2+Math.random()*1.4;const m=new THREE.Mesh(rockG,rockM);m.position.set(Math.sin(a)*r,.15,Math.cos(a)*r);m.scale.setScalar(.5+Math.random()*.8);scene.add(m)}
+}
+// fireflies
+const FF=70,ffPos=new Float32Array(FF*3),ffSeed=[];
+for(let i=0;i<FF;i++){ffSeed.push([Math.random()*6.28,4+Math.random()*13,.5+Math.random()*3.5,.3+Math.random()*.7]);}
+const ffGeo=new THREE.BufferGeometry();ffGeo.setAttribute("position",new THREE.BufferAttribute(ffPos,3));
+const ff=new THREE.Points(ffGeo,new THREE.PointsMaterial({color:0xfff2a0,size:.22,transparent:true,opacity:.9,depthWrite:false}));
+ff.frustumCulled=false;scene.add(ff);
+
+/* ---------- treasures ---------- */
+const ICONS=["💎","👑","🗝️","🧪","🍄"];
+const ICON_NAMES={fa:["الماس","تاج","کلید","معجون","قارچ"],en:["Gem","Crown","Key","Potion","Mushroom"]};
+const iconTex=ICONS.map(e=>{
+  const c=document.createElement("canvas");c.width=c.height=128;const x=c.getContext("2d");
+  x.font="96px 'Segoe UI Emoji','Apple Color Emoji','Noto Color Emoji',sans-serif";x.textAlign="center";x.textBaseline="middle";
+  x.fillText(e,64,72);const tx=new THREE.CanvasTexture(c);return tx;
+});
+const mkSprite=(type,opacity=1,scale=1.8)=>{
+  const s=new THREE.Sprite(new THREE.SpriteMaterial({map:iconTex[type],transparent:true,opacity,depthWrite:false}));
+  s.scale.set(scale,scale,1);return s;
+};
+
+/* ---------- trees (playable) ---------- */
+const trees=[];
+for(const n of nodes){
+  if(n.tree===null)continue;
+  const g=new THREE.Group();
+  const leafMat=M(0x2f9e4f,{emissive:0x000000});
+  const trunk=new THREE.Mesh(new THREE.CylinderGeometry(.3,.45,1.5,7),M(0x6a4528));trunk.position.y=.75;g.add(trunk);
+  for(let j=0;j<3;j++){const c=new THREE.Mesh(new THREE.ConeGeometry(1.7-j*.3,2.3,8),leafMat);c.position.y=2+j*1.1;g.add(c)}
+  const lamp=new THREE.Mesh(new THREE.SphereGeometry(.18,8,6),new THREE.MeshBasicMaterial({color:0xffd166}));lamp.position.set(0,1.3,.5);g.add(lamp);
+  const x=Math.sin(n.a)*TREE_R,z=Math.cos(n.a)*TREE_R;
+  g.position.set(x,0,z);g.rotation.y=Math.random()*6;
+  const holder=new THREE.Group();holder.position.set(x,0,z);g.position.set(0,0,0);holder.add(g);scene.add(holder);
+  const pad=new THREE.Mesh(new THREE.CylinderGeometry(1.2,1.3,.12,14),M(0x3b2a1a));pad.position.set(x,.06,z);scene.add(pad);
+  trees[n.tree]={node:n.i,holder,g,leafMat,x,z,content:-1,hint:null};
+}
+// assign treasures (2 of each type)
+{
+  const pool=[];for(let k=0;k<5;k++)pool.push(k,k);
+  pool.sort(()=>Math.random()-.5);trees.forEach((tr,i)=>tr.content=pool[i]);
+}
+
+/* ---------- pawns ---------- */
+function mkPawn(color){
+  const g=new THREE.Group();
+  const b=new THREE.Mesh(new THREE.CylinderGeometry(.3,.5,.9,12),M(color));b.position.y=.55;g.add(b);
+  const h=new THREE.Mesh(new THREE.SphereGeometry(.38,14,10),M(color));h.position.y=1.28;g.add(h);
+  const e=new THREE.Mesh(new THREE.TorusGeometry(.62,.05,6,20),new THREE.MeshBasicMaterial({color:0xffffff}));e.rotation.x=Math.PI/2;e.position.y=.1;g.add(e);
+  scene.add(g);return g;
+}
+const players=[
+  {id:0,ai:false,color:0x3da5ff,name:"you",emoji:"🧑",pos:0,prog:0,targets:[],mem:[]},
+  {id:1,ai:true,color:0xff7a2f,name:"fox",emoji:"🦊",pos:10,prog:0,targets:[],mem:[]}
+];
+players.forEach(p=>p.pawn=mkPawn(p.color));
+function setPawnAt(p,n,off=0){
+  const nd=nodes[n];const o=p.id===0?-.35:.35;
+  p.pawn.position.set(nd.x+Math.cos(nd.a)*o,0.18,nd.z-Math.sin(nd.a)*o);
+}
+const seen=new Array(TREES).fill(undefined); // what everyone has seen
+
+/* ---------- tween / fixed-step loop ---------- */
+const tweens=[];
+function tween(dur,fn){return new Promise(res=>tweens.push({t:0,dur:Math.max(dur,1),fn,res}))}
+const wait=ms=>tween(ms,()=>{});
+const ease=x=>x<.5?2*x*x:1-Math.pow(-2*x+2,2)/2;
+function stepTweens(dt){
+  for(let i=tweens.length-1;i>=0;i--){
+    const w=tweens[i];w.t+=dt*1000;const k=Math.min(1,w.t/w.dur);w.fn(k);
+    if(k>=1){tweens.splice(i,1);w.res()}
+  }
+}
+
+/* ---------- HUD ---------- */
+function renderHUD(){
+  players.forEach((p,i)=>{
+    const want=p.prog<5?(ICONS[p.targets[p.prog]]||"❔"):"✅";
+    $("c"+i).className="card"+(cur===i&&!over?" act":"");
+    $("c"+i).innerHTML=`<div class="nm"><span class="dot" style="background:#${p.color.toString(16).padStart(6,"0")}"></span>${p.emoji} ${t(p.name)}</div>
+      <div class="want">${want}</div>
+      <div class="pr">${[0,1,2,3,4].map(k=>`<i class="${k<p.prog?"on":""}"></i>`).join("")}</div>`;
+  });
+}
+let toastTimer=0;
+function toast(msg,ms=1800){
+  const s=$("toast").firstElementChild;s.textContent=msg;s.style.display="inline-block";
+  clearTimeout(toastTimer);if(ms>0)toastTimer=setTimeout(()=>s.style.display="none",ms);
+}
+function hideToast(){$("toast").firstElementChild.style.display="none"}
+
+/* ---------- game state ---------- */
+let cur=0,over=true,round=0,runId=0,rollResolve=null,pickResolve=null,pickOpts=[],pickMeshes=[],markers=[];
+
+function newGame(){
+  runId++;tweens.length=0;over=false;cur=0;round=0;
+  hideToast();$("dice").classList.remove("show");$("roll").disabled=true;
+  // reshuffle treasures
+  const pool=[];for(let k=0;k<5;k++)pool.push(k,k);pool.sort(()=>Math.random()-.5);
+  trees.forEach((tr,i)=>{tr.content=pool[i];tr.holder.position.y=0;tr.g.position.y=0;tr.leafMat.emissive.setHex(0);
+    if(tr.hint){scene.remove(tr.hint);tr.hint=null}seen[i]=undefined});
+  players.forEach((p,i)=>{
+    p.pos=i===0?0:10;p.prog=0;p.mem=new Array(TREES).fill(undefined);
+    p.targets=[0,1,2,3,4].sort(()=>Math.random()-.5);setPawnAt(p,p.pos);
+  });
+  clearMarkers();renderHUD();
+  loop(runId);
+}
+function clearMarkers(){markers.forEach(m=>scene.remove(m));markers=[];pickMeshes=[];}
+
+async function loop(id){
+  const alive=()=>id===runId&&!over;
+  toast(t("yourTurn"),2500);
+  while(alive()){
+    const p=players[cur];renderHUD();
+    if(p.ai)toast(t("foxTurn"),0);
+    let again=true;
+    while(again&&alive()){
+      again=false;
+      const v=await rollDice(p);if(!alive())return;
+      const opts=[(p.pos+v)%N,(p.pos-v+N)%N];
+      let dest;
+      if(p.ai){await wait(450);dest=aiChoose(p,opts)}
+      else{toast(t("pick"),0);dest=await humanPick(opts);hideToast()}
+      if(!alive())return;
+      const fwd=dest===(p.pos+v)%N;
+      await movePawn(p,fwd?1:-1,v);if(!alive())return;
+      const ti=nodes[dest].tree;
+      if(ti===null){toast(t("noTree"),1300);sfx.bad();await wait(900);break}
+      const got=await liftTree(p,ti);if(!alive())return;
+      if(got){
+        if(p.prog>=5){return finish(p)}
+        again=true;toast(t("bonus"),1200);await wait(700);
+      }
+    }
+    if(!alive())return;
+    cur=1-cur;
+    if(cur===0){
+      round++;
+      if(round%DIF[difficulty].swap===0){await spiritSwap();if(!alive())return}
+      toast(t("yourTurn"),2000);
+    }
+    renderHUD();
+  }
+}
+
+function finish(p){
+  over=true;renderHUD();sfx[p.ai?"bad":"win"]();
+  const w=!p.ai;
+  if(w){const k="rj_wins";localStorage.setItem(k,(+localStorage.getItem(k)||0)+1)}
+  setTimeout(()=>{
+    $("endT").textContent=t(w?"win":"lose");
+    $("endP").textContent=t(w?"winP":"loseP")+(w?` ★ ${localStorage.getItem("rj_wins")}`:"");
+    $("end").classList.remove("hide");
+  },900);
+}
+
+/* ----- dice ----- */
+async function rollDice(p){
+  if(!p.ai){
+    $("roll").disabled=false;
+    toast(t("yourTurn"),0);
+    await new Promise(r=>rollResolve=r);rollResolve=null;
+    $("roll").disabled=true;hideToast();
+  }else await wait(600);
+  const v=1+Math.floor(Math.random()*4);
+  const d=$("dice");d.classList.add("show");sfx.roll();
+  await tween(550,k=>{d.textContent=k<1?1+Math.floor(Math.random()*4):v});
+  d.textContent=v;await wait(380);d.classList.remove("show");
+  return v;
+}
+$("roll").onclick=()=>{if(rollResolve)rollResolve()};
+
+/* ----- picking destination ----- */
+function humanPick(opts){
+  clearMarkers();pickOpts=opts;
+  opts.forEach(n=>{
+    const m=new THREE.Mesh(new THREE.TorusGeometry(.95,.14,8,24),new THREE.MeshBasicMaterial({color:0x7dffb0}));
+    m.rotation.x=Math.PI/2;m.position.set(nodes[n].x,.35,nodes[n].z);m.userData.node=n;scene.add(m);markers.push(m);
+    const hit=new THREE.Mesh(new THREE.CylinderGeometry(1.8,1.8,2,10),new THREE.MeshBasicMaterial({visible:false}));
+    hit.position.set(nodes[n].x,1,nodes[n].z);hit.userData.node=n;scene.add(hit);markers.push(hit);pickMeshes.push(hit);
+    // show whether the target spot has a tree (arrow marker)
+  });
+  return new Promise(r=>pickResolve=r);
+}
+const ray=new THREE.Raycaster(),ptr=new THREE.Vector2();
+function tryPick(cx,cy){
+  if(!pickResolve)return;
+  ptr.set(cx/innerWidth*2-1,-(cy/innerHeight)*2+1);ray.setFromCamera(ptr,camera);
+  let hit=ray.intersectObjects(pickMeshes)[0];
+  let node=hit?hit.object.userData.node:null;
+  if(node===null){ // nearest option by screen distance (forgiving taps)
+    let best=1e9;pickOpts.forEach(n=>{
+      const v=new THREE.Vector3(nodes[n].x,.5,nodes[n].z).project(camera);
+      const dx=(v.x*.5+.5)*innerWidth-cx,dy=(-v.y*.5+.5)*innerHeight-cy,d=Math.hypot(dx,dy);
+      if(d<best&&d<70){best=d;node=n}
+    });
+  }
+  if(node===null)return;
+  const r=pickResolve;pickResolve=null;clearMarkers();r(node);
+}
+
+/* ----- AI ----- */
+function aiChoose(p,opts){
+  const want=p.targets[p.prog];let best=-1,bn=opts[0];
+  for(const n of opts){
+    const ti=nodes[n].tree;let s;
+    if(ti===null)s=.2;
+    else{const m=p.mem[ti];s=m===want?100:m===undefined?5:m===-1?.4:1}
+    s+=Math.random()*.6;
+    if(s>best){best=s;bn=n}
+  }
+  return bn;
+}
+
+/* ----- pawn move ----- */
+async function movePawn(p,dir,steps){
+  for(let s=0;s<steps;s++){
+    const from=p.pos,to=(p.pos+dir+N)%N;
+    const a=nodes[from],b=nodes[to];
+    const o=p.id===0?-.35:.35;
+    const ax=a.x+Math.cos(a.a)*o,az=a.z-Math.sin(a.a)*o,bx=b.x+Math.cos(b.a)*o,bz=b.z-Math.sin(b.a)*o;
+    sfx.step();
+    await tween(230,k=>{p.pawn.position.set(ax+(bx-ax)*k,.18+Math.sin(k*Math.PI)*.7,az+(bz-az)*k)});
+    p.pos=to;
+  }
+  setPawnAt(p,p.pos);
+}
+
+/* ----- lifting a tree ----- */
+function setHint(i){
+  const tr=trees[i];
+  if(tr.hint){scene.remove(tr.hint);tr.hint=null}
+  if(!DIF[difficulty].hint)return;
+  if(seen[i]===undefined||seen[i]===-1)return;
+  const s=mkSprite(seen[i],.6,1.3);s.position.set(tr.x,4.9,tr.z);scene.add(s);tr.hint=s;
+}
+async function liftTree(p,i){
+  const tr=trees[i];const want=p.targets[p.prog];const c=tr.content;
+  sfx.lift();
+  await tween(550,k=>{tr.holder.position.y=ease(k)*3.6});
+  let sp=null;
+  if(c>=0){
+    sp=mkSprite(c,1,2.2);sp.position.set(tr.x,1.3,tr.z);scene.add(sp);
+    await tween(250,k=>{sp.scale.setScalar(.5+k*1.8);sp.position.y=1.0+k*.7});
+  }else toast(t("empty"),1200);
+  // everyone observes it
+  seen[i]=c;
+  players.forEach(q=>{ if(q.ai){ q.mem[i]=Math.random()<DIF[difficulty].mem?c:undefined } });
+  const ok=c===want;
+  await wait(ok?500:1100);
+  if(ok){
+    sfx.good();p.prog++;tr.content=-1;seen[i]=-1;players.forEach(q=>q.mem[i]=-1);
+    await tween(600,k=>{sp.position.y=1.7+k*3.4;sp.material.opacity=1-k*.7;sp.scale.setScalar(2.3+k*1.2)});
+    scene.remove(sp);
+    toast(t("found",t(p.name)),1500);renderHUD();
+    await tween(500,k=>{tr.holder.position.y=3.6*(1-ease(k))});
+  }else{
+    if(c>=0){sfx.bad();toast(t("miss"),1200)}
+    if(sp){await tween(250,k=>{sp.material.opacity=1-k})}
+    if(sp)scene.remove(sp);
+    await tween(500,k=>{tr.holder.position.y=3.6*(1-ease(k))});
+    sp=null;
+  }
+  setHint(i);
+  return ok;
+}
+
+/* ----- forest spirit swap ----- */
+async function spiritSwap(){
+  // pick two trees with different contents
+  let a,b,tries=0;
+  do{a=Math.floor(Math.random()*TREES);b=Math.floor(Math.random()*TREES);tries++}
+  while((a===b||trees[a].content===trees[b].content)&&tries<50);
+  if(tries>=50)return;
+  toast(t("spirit"),2500);sfx.magic();
+  const A=trees[a],B=trees[b];
+  const geo=new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(A.x,3,A.z),new THREE.Vector3(B.x,3,B.z)]);
+  const line=new THREE.Line(geo,new THREE.LineBasicMaterial({color:0x9ae6ff}));scene.add(line);
+  await tween(1500,k=>{
+    const w=Math.sin(k*40)*.5+.5;A.leafMat.emissive.setRGB(0,w*.6,w*.6);B.leafMat.emissive.setRGB(0,w*.6,w*.6);
+    A.holder.position.y=B.holder.position.y=Math.sin(k*Math.PI)*.7;
+    line.material.opacity=1;
+  });
+  A.leafMat.emissive.setHex(0);B.leafMat.emissive.setHex(0);A.holder.position.y=B.holder.position.y=0;scene.remove(line);
+  [A.content,B.content]=[B.content,A.content];
+  [seen[a],seen[b]]=[seen[b],seen[a]];
+  players.forEach(q=>{if(q.ai)[q.mem[a],q.mem[b]]=[q.mem[b],q.mem[a]]});
+  setHint(a);setHint(b);
+  await wait(500);
+}
+
+/* ---------- input: tap vs. drag-rotate ---------- */
+let down=null;
+const cv=renderer.domElement;
+cv.addEventListener("pointerdown",e=>{down={x:e.clientX,y:e.clientY,yaw:camYaw,moved:false};cv.setPointerCapture(e.pointerId)});
+cv.addEventListener("pointermove",e=>{
+  if(!down)return;const dx=e.clientX-down.x;
+  if(Math.abs(dx)>8||Math.abs(e.clientY-down.y)>8)down.moved=true;
+  if(down.moved)camYaw=down.yaw-dx*.006;
+});
+cv.addEventListener("pointerup",e=>{
+  if(down&&!down.moved)tryPick(e.clientX,e.clientY);down=null;
+});
+// acting on pointerdown for picks feels instant: also allow immediate pick on taps near markers
+cv.addEventListener("pointerdown",e=>{if(pickResolve)tryPick(e.clientX,e.clientY)});
+
+/* ---------- main render loop (fixed timestep) ---------- */
+let last=performance.now(),acc=0,time=0;
+const STEP=1/60;
+function frame(now){
+  requestAnimationFrame(frame);
+  acc+=Math.min(.1,(now-last)/1000);last=now;
+  while(acc>=STEP){acc-=STEP;time+=STEP;stepTweens(STEP);anim(time)}
+  placeCam();renderer.render(scene,camera);
+}
+function anim(tm){
+  crystal.rotation.y=tm*.8;crystal.position.y=2.5+Math.sin(tm*1.5)*.25;
+  fire.intensity=1.3+Math.sin(tm*9)*.15+Math.sin(tm*23)*.1;
+  const arr=ffGeo.attributes.position.array;
+  for(let i=0;i<FF;i++){const s=ffSeed[i];const a=s[0]+tm*.1*s[3];
+    arr[i*3]=Math.sin(a)*s[1]+Math.sin(tm*s[3]*2)*.6;arr[i*3+1]=s[2]+Math.sin(tm*s[3]*1.7+i)*.5;arr[i*3+2]=Math.cos(a)*s[1]+Math.cos(tm*s[3]*2)*.6}
+  ffGeo.attributes.position.needsUpdate=true;
+  markers.forEach(m=>{if(m.material.visible!==false&&m.geometry.type==="TorusGeometry"){const k=1+Math.sin(tm*8)*.12;m.scale.set(k,k,k);m.position.y=.35+Math.sin(tm*6)*.08}});
+  players.forEach(p=>{if(p.id===cur&&!over&&tweens.length===0)p.pawn.rotation.y+=.04});
+}
+
+/* ---------- boot ---------- */
+$("play").onclick=()=>{$("start").classList.add("hide");tone(440,.1);newGame()};
+$("again").onclick=()=>{$("end").classList.add("hide");newGame()};
+$("bRst").onclick=()=>{if(!over||true){$("end").classList.add("hide");newGame()}};
+players.forEach((p,i)=>{p.mem=new Array(TREES).fill(undefined);setPawnAt(p,p.pos)});
+applyLang();layoutCam();placeCam();requestAnimationFrame(frame);
+</script>
+</body>
+</html>

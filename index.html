@@ -1,0 +1,400 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="theme-color" content="#05070d">
+<title>پژواک | بازی سونار در تاریکی</title>
+<meta name="description" content="در تاریکی مطلق، با ارسال پژواک دیوارها را ببین؛ اما مراقب باش، نگهبان‌ها صدایت را می‌شنوند.">
+<style>
+  :root{--bg:#05070d;--cy:#5ef2ff;--gold:#ffcf4a;--red:#ff4d5e;--tx:#d7f6ff}
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+  html,body{margin:0;height:100%;background:var(--bg);color:var(--tx);font-family:Vazirmatn,Tahoma,"Segoe UI",sans-serif;overflow:hidden;touch-action:none}
+  canvas{position:fixed;inset:0;display:block}
+  #hud{position:fixed;top:0;left:0;right:0;display:flex;justify-content:space-between;align-items:center;padding:10px 16px;font-size:15px;pointer-events:none;z-index:2}
+  #hud b{color:var(--cy)}
+  #charges{display:flex;gap:6px;direction:ltr}
+  .dot{width:14px;height:14px;border-radius:50%;border:2px solid var(--cy);position:relative;overflow:hidden}
+  .dot i{position:absolute;inset:0;background:var(--cy);transform-origin:bottom;transform:scaleY(var(--f,0))}
+  #mute{pointer-events:auto;background:none;border:1px solid #2a4a55;color:var(--tx);border-radius:8px;padding:2px 8px;font-size:16px;cursor:pointer}
+  #msg{position:fixed;left:0;right:0;bottom:6%;text-align:center;font-size:15px;color:#9fdde8;padding:0 24px;z-index:2;pointer-events:none;transition:opacity .6s;min-height:24px}
+  #ov{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(5,7,13,.82);z-index:5;padding:20px}
+  #ov.hide{display:none}
+  .card{max-width:420px;width:100%;text-align:center;padding:28px 22px;border:1px solid #17323b;border-radius:18px;background:rgba(8,16,24,.9);box-shadow:0 0 60px rgba(94,242,255,.08)}
+  h1{margin:0 0 4px;font-size:46px;color:var(--cy);text-shadow:0 0 24px rgba(94,242,255,.6);letter-spacing:1px}
+  .sub{margin:0 0 18px;color:#7fb7c4;font-size:14px}
+  .card p{line-height:1.9;font-size:15px;margin:8px 0}
+  button.b{display:block;width:100%;margin:10px 0 0;padding:13px;border-radius:12px;border:1px solid var(--cy);background:rgba(94,242,255,.08);color:var(--cy);font:inherit;font-size:17px;cursor:pointer}
+  button.b:hover,button.b:active{background:rgba(94,242,255,.2)}
+  button.b.alt{border-color:#3a5560;color:#9fc3cc}
+  .kbd{display:inline-block;border:1px solid #3a5560;border-radius:5px;padding:0 6px;margin:0 2px;font-size:13px;color:var(--cy)}
+  .stat{color:var(--gold)}
+  #flash{position:fixed;inset:0;pointer-events:none;background:var(--red);opacity:0;z-index:3}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="flash"></div>
+<div id="hud">
+  <div>مرحله <b id="lv">۱</b> · امتیاز <b id="sc">۰</b></div>
+  <div id="charges"></div>
+  <button id="mute" title="صدا">🔊</button>
+</div>
+<div id="msg"></div>
+<div id="ov"><div class="card" id="card"></div></div>
+
+<script>
+(() => {
+'use strict';
+const $ = id => document.getElementById(id);
+const cv = $('c'), ctx = cv.getContext('2d');
+const fa = n => String(n).replace(/\d/g, d => '۰۱۲۳۴۵۶۷۸۹'[d]);
+
+/* ---------- constants ---------- */
+const MAX_CHARGES = 3, REGEN = 4.2;          // seconds per charge
+const WAVE_SPEED = 13, WAVE_R = 11;           // tiles/s, tiles
+const HEAR_R = 12;                            // guards hear pings within this
+const FADE = 2.4, RESIDUAL = 0.07;
+
+/* ---------- state ---------- */
+let W=11,H=11,T=30,ox=0,oy=60,DPR=1,CW=0,CH=0;
+let grid, revealAt, discovered, exit, player, guards, waves;
+let level=1, score=0, best=+(localStorage.getItem('pz_best')||0);
+let mode='menu', daily=false, pingsUsed=0, charges=MAX_CHARGES, regen=0, muted=false;
+let heldDir=null, moveT=0, shake=0, msgT=0, startedAt=0, totalPings=0;
+let ac=null;
+
+/* ---------- rng ---------- */
+function rng(seed){let a=seed>>>0;return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+function hash(s){let h=2166136261;for(const c of s){h^=c.charCodeAt(0);h=Math.imul(h,16777619)}return h>>>0}
+const todayKey = () => new Date().toISOString().slice(0,10);
+
+/* ---------- audio ---------- */
+function audio(){ if(!ac){ try{ac=new (window.AudioContext||window.webkitAudioContext)()}catch(e){} } if(ac&&ac.state==='suspended')ac.resume(); return ac }
+function tone(f0,f1,dur,type='sine',vol=.12,delay=0){
+  if(muted||!ac)return; const t=ac.currentTime+delay, o=ac.createOscillator(), g=ac.createGain();
+  o.type=type; o.frequency.setValueAtTime(f0,t); o.frequency.exponentialRampToValueAtTime(Math.max(20,f1),t+dur);
+  g.gain.setValueAtTime(vol,t); g.gain.exponentialRampToValueAtTime(.0001,t+dur);
+  o.connect(g).connect(ac.destination); o.start(t); o.stop(t+dur+.02);
+}
+const sPing=()=>{tone(1100,260,.55,'sine',.14);tone(550,130,.7,'triangle',.05)};
+const sWin=()=>[660,830,990,1320].forEach((f,i)=>tone(f,f,.25,'sine',.1,i*.09));
+const sDead=()=>{tone(180,40,.8,'sawtooth',.14)};
+const sAlert=()=>tone(300,420,.18,'square',.04);
+
+/* ---------- level generation ---------- */
+function gen(){
+  const r = daily ? rng(hash(todayKey()+':'+level)) : rng((Math.random()*4e9)|0);
+  const k = Math.min(4+level, 13);
+  W=H=2*k+1;
+  grid=new Uint8Array(W*H).fill(1);
+  const I=(x,y)=>y*W+x;
+  const st=[[1,1]]; grid[I(1,1)]=0;
+  while(st.length){
+    const [x,y]=st[st.length-1];
+    const nb=[[2,0],[-2,0],[0,2],[0,-2]].map(([dx,dy])=>[x+dx,y+dy,dx/2,dy/2])
+      .filter(([nx,ny])=>nx>0&&ny>0&&nx<W-1&&ny<H-1&&grid[I(nx,ny)]);
+    if(!nb.length){st.pop();continue}
+    const [nx,ny,hx,hy]=nb[(r()*nb.length)|0];
+    grid[I(x+hx,y+hy)]=0; grid[I(nx,ny)]=0; st.push([nx,ny]);
+  }
+  // loops: remove some inner walls so there's more than one route
+  const loops=Math.floor(k*k*0.35);
+  for(let i=0;i<loops*4&&i<2000;i++){
+    const x=1+((r()*(W-2))|0), y=1+((r()*(H-2))|0);
+    if(!grid[I(x,y)])continue;
+    const h=!grid[I(x-1,y)]&&!grid[I(x+1,y)], v=!grid[I(x,y-1)]&&!grid[I(x,y+1)];
+    if(h!==v){grid[I(x,y)]=0}
+  }
+  player={x:1,y:1,rx:1,ry:1};
+  const d=bfsMap(1,1);
+  let far=0,fx=1,fy=1;
+  for(let y=0;y<H;y++)for(let x=0;x<W;x++){const v=d[I(x,y)];if(v>far){far=v;fx=x;fy=y}}
+  exit={x:fx,y:fy};
+  revealAt=new Float64Array(W*H).fill(Infinity);
+  discovered=new Uint8Array(W*H);
+  // guards
+  const n = level<2?0:Math.min(1+Math.floor((level-2)/2),6);
+  guards=[];
+  const cand=[];
+  for(let y=0;y<H;y++)for(let x=0;x<W;x++)if(!grid[I(x,y)]&&d[I(x,y)]>=9&&!(x===fx&&y===fy))cand.push([x,y]);
+  for(let i=0;i<n&&cand.length;i++){
+    const [gx,gy]=cand.splice((r()*cand.length)|0,1)[0];
+    guards.push({x:gx,y:gy,rx:gx,ry:gy,dx:0,dy:0,state:'patrol',map:null,tx:0,ty:0,t:0,wait:0,seen:-1e9,rnd:r});
+  }
+  waves=[]; pingsUsed=0; charges=MAX_CHARGES; regen=0; heldDir=null; moveT=0; startedAt=performance.now();
+  layout();
+}
+function bfsMap(sx,sy){
+  const d=new Int16Array(W*H).fill(-1), q=[[sx,sy]]; d[sy*W+sx]=0;
+  for(let i=0;i<q.length;i++){
+    const [x,y]=q[i];
+    for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){
+      const nx=x+dx,ny=y+dy,j=ny*W+nx;
+      if(nx<0||ny<0||nx>=W||ny>=H||grid[j]||d[j]>=0)continue;
+      d[j]=d[y*W+x]+1; q.push([nx,ny]);
+    }
+  }
+  return d;
+}
+
+/* ---------- layout ---------- */
+function layout(){
+  const top=52, availH=CH-top-10;
+  T=Math.max(8,Math.floor(Math.min((CW-12)/W, availH/H)));
+  ox=Math.floor((CW-T*W)/2); oy=top+Math.floor((availH-T*H)/2);
+}
+function resize(){
+  DPR=Math.min(window.devicePixelRatio||1,2); CW=innerWidth; CH=innerHeight;
+  cv.width=CW*DPR; cv.height=CH*DPR; cv.style.width=CW+'px'; cv.style.height=CH+'px';
+  if(grid)layout();
+}
+addEventListener('resize',resize);
+
+/* ---------- ping ---------- */
+function ping(){
+  if(mode!=='play')return;
+  if(charges<1){ say('انرژی پژواک تموم شده؛ یه لحظه صبر کن…'); shake=6; return }
+  audio(); charges-=1; pingsUsed++; totalPings++; sPing();
+  const now=performance.now(), cx=player.x+.5, cy=player.y+.5;
+  waves.push({x:cx,y:cy,t0:now});
+  // raycast
+  const hitG=new Map(); guards.forEach(g=>hitG.set(g.y*W+g.x,g));
+  const N=240, step=.12;
+  for(let a=0;a<N;a++){
+    const ang=a/N*Math.PI*2, dx=Math.cos(ang), dy=Math.sin(ang);
+    for(let d=step;d<=WAVE_R;d+=step){
+      const x=Math.floor(cx+dx*d), y=Math.floor(cy+dy*d);
+      if(x<0||y<0||x>=W||y>=H)break;
+      const j=y*W+x, at=now+d/WAVE_SPEED*1000;
+      if(grid[j]){ if(at<revealAt[j])revealAt[j]=at; break }
+      if(x===exit.x&&y===exit.y){ if(at<revealAt[j])revealAt[j]=at }
+      const g=hitG.get(j); if(g&&(g.seen<now-2500||at<g.seen))g.seen=at;
+    }
+  }
+  // guards hear it
+  let alerted=false;
+  for(const g of guards){
+    if(Math.hypot(g.x-player.x,g.y-player.y)<=HEAR_R){
+      g.state='alert'; g.tx=player.x; g.ty=player.y; g.map=bfsMap(g.tx,g.ty); g.wait=0; alerted=true;
+    }
+  }
+  if(alerted)setTimeout(sAlert,350);
+}
+
+/* ---------- messages ---------- */
+let msgTimer=0;
+function say(t,ms=3200){const m=$('msg');m.textContent=t;m.style.opacity=1;clearTimeout(msgTimer);msgTimer=setTimeout(()=>m.style.opacity=0,ms)}
+
+/* ---------- game flow ---------- */
+function startLevel(){
+  gen(); mode='play'; $('ov').classList.add('hide'); updHud();
+  if(level===1)say('تپ کن یا فاصله بزن تا پژواک بفرستی. با کشیدن انگشت یا جهت‌نماها حرکت کن. به نقطه‌ی طلایی برس.',7000);
+  else if(level===2)say('هشدار: نگهبان‌ها صدای پژواک را می‌شنوند و به سمتش می‌آیند.',6000);
+  else if(level===4)say('پژواک کمتر = امتیاز بیشتر. بعد از هر پژواک، جایت را عوض کن!',5000);
+}
+function win(){
+  mode='between'; sWin();
+  const gain=100+Math.max(0,60-8*pingsUsed)+level*10; score+=gain;
+  if(score>best&&!daily){best=score;try{localStorage.setItem('pz_best',best)}catch(e){}}
+  updHud();
+  card(`<h1 style="font-size:34px">رسیدی ✦</h1>
+    <p>مرحله ${fa(level)} با <span class="stat">${fa(pingsUsed)}</span> پژواک</p>
+    <p>امتیاز این مرحله: <span class="stat">+${fa(gain)}</span><br>مجموع: <span class="stat">${fa(score)}</span></p>
+    <button class="b" id="nx">مرحله‌ی بعد ←</button>`);
+  $('nx').onclick=()=>{level++;startLevel()};
+}
+function die(){
+  if(mode!=='play')return; mode='dead'; sDead();
+  const f=$('flash'); f.style.transition='none'; f.style.opacity=.5; requestAnimationFrame(()=>{f.style.transition='opacity .8s';f.style.opacity=0});
+  shake=14;
+  const share=`🔊 پژواک${daily?' (روزانه '+todayKey()+')':''}\nتا مرحله‌ی ${fa(level)} رسیدم و ${fa(score)} امتیاز گرفتم. تو چی؟`;
+  setTimeout(()=>{
+    card(`<h1 style="font-size:34px;color:var(--red);text-shadow:0 0 20px rgba(255,77,94,.6)">گرفتنت!</h1>
+      <p>نگهبان صدایت را دنبال کرد…</p>
+      <p>مرحله ${fa(level)} · امتیاز <span class="stat">${fa(score)}</span>${daily?'':` · رکورد <span class="stat">${fa(best)}</span>`}</p>
+      <button class="b" id="rt">دوباره تلاش کن</button>
+      <button class="b alt" id="sh">اشتراک‌گذاری نتیجه</button>
+      <button class="b alt" id="mn">منو</button>`);
+    $('rt').onclick=()=>{startLevel()};
+    $('sh').onclick=async()=>{
+      try{ if(navigator.share)await navigator.share({text:share,url:location.href}); else{await navigator.clipboard.writeText(share+'\n'+location.href);$('sh').textContent='کپی شد ✓'} }catch(e){}
+    };
+    $('mn').onclick=menu;
+  },700);
+}
+function card(html){$('card').innerHTML=html;$('ov').classList.remove('hide')}
+function menu(){
+  mode='menu'; level=1; score=0; daily=false;
+  card(`<h1>پژواک</h1><div class="sub">بازی سونار در تاریکی مطلق</div>
+    <p>همه‌جا تاریکه. با <b style="color:var(--cy)">پژواک</b> دیوارها را برای لحظه‌ای می‌بینی…<br>
+    اما نگهبان‌ها صدایت را می‌شنوند.</p>
+    <p style="font-size:13px;color:#7fb7c4">حرکت: <span class="kbd">W A S D</span> یا کشیدن انگشت<br>پژواک: <span class="kbd">Space</span> یا تپ روی صفحه</p>
+    <button class="b" id="go">شروع بازی</button>
+    <button class="b alt" id="dy">چالش روزانه (برای همه یکسان)</button>
+    ${best?`<p style="font-size:13px;color:#7fb7c4">رکورد تو: ${fa(best)}</p>`:''}`);
+  $('go').onclick=()=>{audio();daily=false;level=1;score=0;startLevel()};
+  $('dy').onclick=()=>{audio();daily=true;level=1;score=0;startLevel()};
+}
+function updHud(){
+  $('lv').textContent=fa(level); $('sc').textContent=fa(score);
+}
+(function buildCharges(){
+  const c=$('charges'); for(let i=0;i<MAX_CHARGES;i++){c.insertAdjacentHTML('beforeend','<div class="dot"><i></i></div>')}
+})();
+
+/* ---------- input ---------- */
+const KEYS={ArrowUp:[0,-1],ArrowDown:[0,1],ArrowLeft:[-1,0],ArrowRight:[1,0],w:[0,-1],s:[0,1],a:[-1,0],d:[1,0],W:[0,-1],S:[0,1],A:[-1,0],D:[1,0]};
+const down=[];
+addEventListener('keydown',e=>{
+  if(e.code==='Space'){e.preventDefault();ping();return}
+  const k=KEYS[e.key]; if(k){e.preventDefault();const i=down.indexOf(k);if(i<0)down.push(k);heldDir=k;moveT=1}
+});
+addEventListener('keyup',e=>{
+  const k=KEYS[e.key]; if(!k)return;
+  const i=down.indexOf(k); if(i>=0)down.splice(i,1); heldDir=down.length?down[down.length-1]:null;
+});
+let tStart=null;
+cv.addEventListener('pointerdown',e=>{audio();tStart={x:e.clientX,y:e.clientY,t:performance.now(),moved:false,id:e.pointerId};cv.setPointerCapture(e.pointerId)});
+cv.addEventListener('pointermove',e=>{
+  if(!tStart||e.pointerId!==tStart.id)return;
+  const dx=e.clientX-tStart.x, dy=e.clientY-tStart.y;
+  if(Math.hypot(dx,dy)>22){
+    tStart.moved=true;
+    heldDir=Math.abs(dx)>Math.abs(dy)?[Math.sign(dx),0]:[0,Math.sign(dy)];
+    if(moveT<=0)moveT=0;
+  }
+});
+function endPtr(e){
+  if(!tStart||e.pointerId!==tStart.id)return;
+  if(!tStart.moved&&performance.now()-tStart.t<350)ping();
+  tStart=null; heldDir=down.length?down[down.length-1]:null;
+}
+cv.addEventListener('pointerup',endPtr); cv.addEventListener('pointercancel',endPtr);
+$('mute').onclick=()=>{muted=!muted;$('mute').textContent=muted?'🔇':'🔊'};
+
+/* ---------- update ---------- */
+const DIRS=[[1,0],[-1,0],[0,1],[0,-1]];
+function update(dt,now){
+  if(mode!=='play')return;
+  // charges
+  if(charges<MAX_CHARGES){regen+=dt;if(regen>=REGEN){regen=0;charges++}}
+  // player move
+  moveT-=dt;
+  if(heldDir&&moveT<=0){
+    const nx=player.x+heldDir[0], ny=player.y+heldDir[1];
+    if(nx>=0&&ny>=0&&nx<W&&ny<H&&!grid[ny*W+nx]){player.x=nx;player.y=ny;moveT=.115}
+    else moveT=.05;
+  }
+  player.rx+=(player.x-player.rx)*Math.min(1,dt*20); player.ry+=(player.y-player.ry)*Math.min(1,dt*20);
+  if(player.x===exit.x&&player.y===exit.y){win();return}
+  // guards
+  for(const g of guards){
+    g.rx+=(g.x-g.rx)*Math.min(1,dt*12); g.ry+=(g.y-g.ry)*Math.min(1,dt*12);
+    g.t-=dt; if(g.wait>0)g.wait-=dt;
+    if(g.t<=0&&g.wait<=0){
+      if(g.state==='alert'){
+        g.t=.27;
+        if(g.x===g.tx&&g.y===g.ty){g.state='search';g.wait=2.2}
+        else{
+          let best=null,bd=1e9;
+          for(const [dx,dy] of DIRS){
+            const nx=g.x+dx,ny=g.y+dy; if(nx<0||ny<0||nx>=W||ny>=H)continue;
+            const v=g.map[ny*W+nx]; if(v>=0&&v<bd){bd=v;best=[dx,dy]}
+          }
+          if(best){g.x+=best[0];g.y+=best[1];g.dx=best[0];g.dy=best[1]}
+        }
+      }else{
+        if(g.state==='search'){g.state='patrol'}
+        g.t=.5;
+        const opts=DIRS.filter(([dx,dy])=>{const nx=g.x+dx,ny=g.y+dy;return nx>=0&&ny>=0&&nx<W&&ny<H&&!grid[ny*W+nx]&&!(dx===-g.dx&&dy===-g.dy)});
+        const list=opts.length?opts:DIRS.filter(([dx,dy])=>!grid[(g.y+dy)*W+g.x+dx]);
+        const straight=list.find(([dx,dy])=>dx===g.dx&&dy===g.dy);
+        const pick=(straight&&g.rnd()<.7)?straight:list[(g.rnd()*list.length)|0];
+        if(pick){g.x+=pick[0];g.y+=pick[1];g.dx=pick[0];g.dy=pick[1]}
+      }
+    }
+    if(g.x===player.x&&g.y===player.y){die();return}
+  }
+  // waves cleanup
+  waves=waves.filter(w=>now-w.t0<(WAVE_R/WAVE_SPEED)*1000+900);
+  // mark discovered
+  for(let i=0;i<revealAt.length;i++){ if(!discovered[i]&&revealAt[i]<=now)discovered[i]=1 }
+}
+
+/* ---------- render ---------- */
+function draw(now){
+  ctx.setTransform(DPR,0,0,DPR,0,0);
+  ctx.fillStyle='#05070d'; ctx.fillRect(0,0,CW,CH);
+  if(!grid)return;
+  let sx=0,sy=0; if(shake>0){sx=(Math.random()-.5)*shake;sy=(Math.random()-.5)*shake;shake*=.88;if(shake<.3)shake=0}
+  ctx.save(); ctx.translate(ox+sx,oy+sy);
+  // faint outer frame so the player feels the world boundary
+  ctx.strokeStyle='rgba(94,242,255,.07)'; ctx.lineWidth=1; ctx.strokeRect(.5,.5,W*T-1,H*T-1);
+  // walls
+  const pad=Math.max(1,T*.08);
+  for(let y=0;y<H;y++)for(let x=0;x<W;x++){
+    const j=y*W+x; if(!grid[j])continue;
+    const r=revealAt[j]; let a=0;
+    if(r<=now){ a=Math.max(0,1-(now-r)/(FADE*1000)); }
+    if(discovered[j])a=Math.max(a,RESIDUAL);
+    if(a<=0.01)continue;
+    ctx.fillStyle=`rgba(94,242,255,${a*.9})`;
+    ctx.fillRect(x*T+pad,y*T+pad,T-pad*2,T-pad*2);
+  }
+  // exit
+  {
+    const j=exit.y*W+exit.x, r=revealAt[j];
+    const near=Math.hypot(exit.x-player.x,exit.y-player.y)<=2.6;
+    let a=near?.55:0; if(r<=now)a=Math.max(a,1-(now-r)/(FADE*1000*1.3)); if(discovered[j])a=Math.max(a,.25);
+    if(a>.02){
+      const p=1+Math.sin(now/260)*.12, cx=(exit.x+.5)*T, cy=(exit.y+.5)*T, s=T*.36*p;
+      ctx.save(); ctx.globalAlpha=Math.min(1,a); ctx.shadowColor='#ffcf4a'; ctx.shadowBlur=T*.9; ctx.fillStyle='#ffcf4a';
+      ctx.beginPath(); ctx.moveTo(cx,cy-s);ctx.lineTo(cx+s,cy);ctx.lineTo(cx,cy+s);ctx.lineTo(cx-s,cy);ctx.closePath();ctx.fill(); ctx.restore();
+    }
+  }
+  // waves
+  for(const w of waves){
+    const el=(now-w.t0)/1000, rad=el*WAVE_SPEED;
+    if(rad>WAVE_R+.5)continue;
+    const a=Math.max(0,1-rad/WAVE_R);
+    ctx.strokeStyle=`rgba(94,242,255,${a*.55})`; ctx.lineWidth=Math.max(1.5,T*.08);
+    ctx.beginPath(); ctx.arc(w.x*T,w.y*T,rad*T,0,Math.PI*2); ctx.stroke();
+  }
+  // guards
+  for(const g of guards){
+    const d=Math.hypot(g.x-player.x,g.y-player.y);
+    let a=0;
+    if(g.seen<=now) a=Math.max(0,1-(now-g.seen)/1600);
+    if(d<=2.2)a=Math.max(a,.35*(1-d/2.6));
+    if(a<=.02)continue;
+    const cx=(g.rx+.5)*T, cy=(g.ry+.5)*T, s=T*.34;
+    ctx.save(); ctx.globalAlpha=Math.min(1,a); ctx.shadowColor='#ff4d5e'; ctx.shadowBlur=T*.8; ctx.fillStyle=g.state==='alert'?'#ff7a88':'#ff4d5e';
+    ctx.beginPath(); ctx.arc(cx,cy,s,0,Math.PI*2); ctx.fill();
+    ctx.restore();
+  }
+  // player
+  {
+    const cx=(player.rx+.5)*T, cy=(player.ry+.5)*T;
+    ctx.save(); ctx.shadowColor='#ffffff'; ctx.shadowBlur=T*.7; ctx.fillStyle='#eaffff';
+    ctx.beginPath(); ctx.arc(cx,cy,T*.26,0,Math.PI*2); ctx.fill(); ctx.restore();
+  }
+  ctx.restore();
+  // charge indicators
+  const dots=document.querySelectorAll('#charges .dot i');
+  dots.forEach((el,i)=>{
+    const f=i<charges?1:(i===charges?regen/REGEN:0); el.style.setProperty('--f',f.toFixed(2));
+  });
+}
+
+/* ---------- loop ---------- */
+let last=performance.now();
+function frame(now){
+  const dt=Math.min(.05,(now-last)/1000); last=now;
+  update(dt,now); draw(now); requestAnimationFrame(frame);
+}
+resize(); menu(); requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
