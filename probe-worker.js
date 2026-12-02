@@ -30,6 +30,22 @@ async function probe(request) {
   try { if (typeof env === "object" && env) out.envKeys = Object.keys(env); } catch (e) { out.envKeys = String(e); }
   try { out.navigator = typeof navigator === "object" ? Object.getOwnPropertyNames(Object.getPrototypeOf(navigator)).concat(Object.keys(navigator)) : null; } catch (e) {}
 
+  // can the runtime import node built-ins / remote modules? (would open a TCP route)
+  out.imports = {};
+  for (const spec of ["node:net", "node:tls", "node:dns", "node:buffer", "https://esm.sh/pg-protocol@1.7.0"]) {
+    try {
+      const m = await withTimeout(import(spec), 6000, "import");
+      out.imports[spec] = "OK: " + Object.keys(m).slice(0, 8).join(",");
+    } catch (e) { out.imports[spec] = "ERR " + (e && e.message); }
+  }
+
+  // does localStorage persist between requests / PoPs? (hit this URL several times)
+  try {
+    const n = Number(localStorage.getItem("probe_n") || 0) + 1;
+    localStorage.setItem("probe_n", String(n));
+    out.localStorageCounter = n;
+  } catch (e) { out.localStorageCounter = "ERR " + (e && e.message); }
+
   // outbound HTTPS works?
   try {
     const r = await withTimeout(fetch("https://example.com/"), 5000, "fetch");
@@ -62,11 +78,11 @@ async function probe(request) {
         try { c.close(); } catch (e) {}
         return "OPENED";
       },
-      "require('net')": async () => {
-        if (typeof require !== "function") return "not available";
-        const net = require("net");
+      "import('node:net').connect": async () => {
+        const net = await import("node:net");
+        const mod = net.default || net;
         await withTimeout(new Promise((res, rej) => {
-          const s = net.connect({ host, port }, () => { s.destroy(); res(); });
+          const s = mod.connect({ host, port }, () => { s.destroy(); res(); });
           s.on("error", rej);
         }), 6000, "open");
         return "OPENED";
