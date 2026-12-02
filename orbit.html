@@ -27,6 +27,19 @@
   .b:hover,.b:active{background:rgba(124,240,255,.22)}
   .b.alt{border-color:#3a4290;color:#a9b3ee}
   .k{display:inline-block;border:1px solid #3a4290;border-radius:5px;padding:0 7px;font-size:13px;color:var(--a)}
+  .card{max-height:calc(100vh - 40px);overflow-y:auto;touch-action:pan-y}
+  input.nm{width:100%;margin:4px 0 2px;padding:11px 12px;border-radius:12px;border:1px solid #3a4290;background:rgba(255,255,255,.05);color:var(--tx);font:inherit;font-size:16px;text-align:center;user-select:text;-webkit-user-select:text;outline:none}
+  input.nm:focus{border-color:var(--a)}
+  .lbl{font-size:12px;color:#8f99d6;margin-top:12px}
+  .lb{max-height:46vh;overflow-y:auto;margin:12px 0 0;text-align:start;touch-action:pan-y}
+  .row{display:flex;gap:10px;align-items:center;padding:7px 10px;border-radius:8px;font-size:15px}
+  .row:nth-child(odd){background:rgba(255,255,255,.04)}
+  .row.me{background:rgba(124,240,255,.16);color:var(--a)}
+  .row .rk{min-width:34px;color:#8f99d6}
+  .row .nmx{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .row .sc{color:var(--g);font-weight:700}
+  .sep{text-align:center;color:#58609c;margin:2px 0}
+  .st{min-height:24px;font-size:14px;color:#9aa4d8;margin:6px 0}
 </style>
 </head>
 <body>
@@ -43,8 +56,8 @@ const cv=$('c'), ctx=cv.getContext('2d');
 
 /* ---------- i18n ---------- */
 const S={
- en:{title:'ORBIT HOPPER',sub:'One tap. Endless leaps.',how:'You circle a planet. <b>Tap</b> to launch in a straight line and get caught by the next one. Planets <b style="color:#ff7ad9">collapse</b> under you — hop fast, grab stars, dodge mines and don\'t hit a planet\'s core.',keys:'Tap / click / <span class="k">Space</span>',play:'Play',daily:'Daily challenge',best:'Best',score:'Score',over:'Game over',again:'Try again',share:'Share result',copied:'Copied ✓',menu:'Menu',fast:'FAST HOP',star:'Star',hint:'Tap to launch!',newbest:'New best!',dailyTag:'Daily',cause:{collapse:'The planet collapsed.',core:'You crashed into a planet.',mine:'A mine got you.',lost:'Lost in space.'},shareTxt:(s,d)=>`🪐 Orbit Hopper${d?' (daily)':''} — I scored ${s}. Beat me!`,flip:'فارسی'},
- fa:{title:'مدار',sub:'یک تپ. جهش بی‌پایان.',how:'دور یک سیاره می‌چرخی. <b>تپ</b> کن تا مستقیم پرتاب شوی و سیاره‌ی بعدی تو را بگیرد. سیاره‌ها زیر پایت <b style="color:#ff7ad9">فرو می‌پاشند</b>؛ سریع بپر، ستاره جمع کن، از مین‌ها دوری کن و به هسته‌ی سیاره نخور.',keys:'تپ / کلیک / <span class="k">Space</span>',play:'شروع',daily:'چالش روزانه',best:'رکورد',score:'امتیاز',over:'باختی',again:'دوباره',share:'اشتراک‌گذاری',copied:'کپی شد ✓',menu:'منو',fast:'پرش سریع',star:'ستاره',hint:'تپ کن!',newbest:'رکورد جدید!',dailyTag:'روزانه',cause:{collapse:'سیاره فرو پاشید.',core:'به هسته‌ی سیاره خوردی.',mine:'مین منفجر شد.',lost:'در فضا گم شدی.'},shareTxt:(s,d)=>`🪐 مدار${d?' (روزانه)':''} — امتیازم ${s}. می‌تونی ببریم؟`,flip:'English'}
+ en:{title:'ORBIT HOPPER',sub:'One tap. Endless leaps.',how:'You circle a planet. <b>Tap</b> to launch in a straight line and get caught by the next one. Planets <b style="color:#ff7ad9">collapse</b> under you — hop fast, grab stars, dodge mines and don\'t hit a planet\'s core.',keys:'Tap / click / <span class="k">Space</span>',play:'Play',daily:'Daily challenge',best:'Best',score:'Score',over:'Game over',again:'Try again',share:'Share result',copied:'Copied ✓',menu:'Menu',nameLbl:'Your name',lb:'Leaderboard',back:'Back',loading:'Loading…',empty:'No scores yet — be the first!',lbFail:'Couldn\'t load the leaderboard.',saving:'Saving score…',rankIs:'Your rank:',saved:'Score saved ✓',saveFail:'Couldn\'t save your score.',retry:'Retry',pl:'Player',fast:'FAST HOP',star:'Star',hint:'Tap to launch!',newbest:'New best!',dailyTag:'Daily',cause:{collapse:'The planet collapsed.',core:'You crashed into a planet.',mine:'A mine got you.',lost:'Lost in space.'},shareTxt:(s,d)=>`🪐 Orbit Hopper${d?' (daily)':''} — I scored ${s}. Beat me!`,flip:'فارسی'},
+ fa:{title:'مدار',sub:'یک تپ. جهش بی‌پایان.',how:'دور یک سیاره می‌چرخی. <b>تپ</b> کن تا مستقیم پرتاب شوی و سیاره‌ی بعدی تو را بگیرد. سیاره‌ها زیر پایت <b style="color:#ff7ad9">فرو می‌پاشند</b>؛ سریع بپر، ستاره جمع کن، از مین‌ها دوری کن و به هسته‌ی سیاره نخور.',keys:'تپ / کلیک / <span class="k">Space</span>',play:'شروع',daily:'چالش روزانه',best:'رکورد',score:'امتیاز',over:'باختی',again:'دوباره',share:'اشتراک‌گذاری',copied:'کپی شد ✓',menu:'منو',nameLbl:'نام شما',lb:'جدول رده‌بندی',back:'بازگشت',loading:'در حال بارگذاری…',empty:'هنوز امتیازی ثبت نشده؛ اولین نفر باش!',lbFail:'بارگذاری جدول ممکن نشد.',saving:'در حال ثبت امتیاز…',rankIs:'رتبه‌ی شما:',saved:'امتیاز ثبت شد ✓',saveFail:'ثبت امتیاز ناموفق بود.',retry:'تلاش دوباره',pl:'بازیکن',fast:'پرش سریع',star:'ستاره',hint:'تپ کن!',newbest:'رکورد جدید!',dailyTag:'روزانه',cause:{collapse:'سیاره فرو پاشید.',core:'به هسته‌ی سیاره خوردی.',mine:'مین منفجر شد.',lost:'در فضا گم شدی.'},shareTxt:(s,d)=>`🪐 مدار${d?' (روزانه)':''} — امتیازم ${s}. می‌تونی ببریم؟`,flip:'English'}
 };
 let lang=(navigator.language||'').startsWith('fa')?'fa':'en';
 try{const l=localStorage.getItem('oh_lang');if(l)lang=l}catch(e){}
@@ -74,6 +87,41 @@ let CW,CH,DPR,zoom=1;
 let planets,stars,mines,parts,trail,cam,P,mode='menu',score=0,best=0,daily=false,cur,cause='',lastGen,idc=0,landT=0,combo=0,time=0,deadT=0,shake=0;
 try{best=+localStorage.getItem('oh_best')||0}catch(e){}
 const updBest=()=>{$('best').textContent=t().best+': '+fa(best)};
+
+/* ---------- online: username + score + leaderboard ---------- */
+const API_BASE=''; // '' = same origin (the Edge worker proxies /api/* to the leaderboard server)
+const uuid=()=>crypto.randomUUID?crypto.randomUUID():'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g,c=>{const r=Math.random()*16|0;return(c==='x'?r:r&3|8).toString(16)});
+let pid='',uname='',view='menu',lbFrom='menu',overNb=false,lbTok=0,sub=null;
+try{pid=localStorage.getItem('oh_pid')||'';uname=localStorage.getItem('oh_name')||''}catch(e){}
+if(!pid){pid=uuid();try{localStorage.setItem('oh_pid',pid)}catch(e){}}
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const defName=()=>t().pl+' '+(1000+Math.floor(Math.random()*9000));
+const cleanNm=v=>{const s=Array.from(String(v||'').replace(/[\u0000-\u001f\u007f​-‏‪-‮⁦-⁩﻿]/g,'').replace(/\s+/g,' ').trim()).slice(0,30).join('');return Array.from(s).length>=2?s:''};
+const saveName=v=>{uname=cleanNm(v)||uname||defName();try{localStorage.setItem('oh_name',uname)}catch(e){}};
+async function api(path,opt){const c=new AbortController(),to=setTimeout(()=>c.abort(),8000);try{const r=await fetch(API_BASE+path,{...opt,signal:c.signal});if(!r.ok)throw new Error(r.status);return await r.json()}finally{clearTimeout(to)}}
+function submitScore(){
+  const s=sub;if(!s)return;s.state='saving';paintSub();
+  api('/api/score',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:pid,username:uname,score:s.score,duration:s.dur})})
+   .then(r=>{s.state='ok';s.rank=r.rank}).catch(()=>{s.state='fail'}).then(()=>{if(sub===s)paintSub()});
+}
+function paintSub(){
+  const el=$('st');if(!el||!sub)return;
+  if(sub.state==='saving')el.textContent=t().saving;
+  else if(sub.state==='ok')el.innerHTML=sub.rank?`${t().rankIs} <b style="color:#ffd45e">#${fa(sub.rank)}</b>`:t().saved;
+  else if(sub.state==='fail'){el.innerHTML=`${t().saveFail} <a href="#" id="rt" style="color:#7cf0ff">${t().retry}</a>`;$('rt').onclick=e=>{e.preventDefault();submitScore()}}
+}
+function showLB(from){
+  view='lb';lbFrom=from;const tok=++lbTok;
+  card(`<h1 style="font-size:30px">${t().lb}</h1><div class="lb" id="lbl"><p class="st">${t().loading}</p></div><button class="b alt" id="bk">${t().back}</button>`);
+  $('bk').onclick=()=>from==='over'?showOver(overNb):menu();
+  const row=(r,me)=>`<div class="row${me?' me':''}"><span class="rk">${fa(r.rank)}</span><span class="nmx" dir="auto">${esc(r.name)}</span><span class="sc">${fa(r.score)}</span></div>`;
+  api('/api/leaderboard',{headers:{'X-Player-Id':pid}}).then(d=>{
+    if(view!=='lb'||tok!==lbTok)return;
+    let h=d.top.map(r=>row(r,d.me&&r.rank===d.me.rank)).join('');
+    if(d.me&&d.me.rank>d.top.length)h+='<div class="sep">⋯</div>'+row(d.me,true);
+    $('lbl').innerHTML=h||`<p class="st">${t().empty}</p>`;
+  }).catch(()=>{if(view==='lb'&&tok===lbTok)$('lbl').innerHTML=`<p class="st">${t().lbFail}</p>`});
+}
 
 function resize(){DPR=Math.min(devicePixelRatio||1,2);CW=innerWidth;CH=innerHeight;cv.width=CW*DPR;cv.height=CH*DPR;cv.style.width=CW+'px';cv.style.height=CH+'px';zoom=Math.max(.5,Math.min(1.25,Math.min(CW,CH)/640))}
 addEventListener('resize',resize);
@@ -112,7 +160,7 @@ function bonus(txt){const b=$('bonus');b.textContent=txt;b.style.opacity=1;clear
 
 function start(isDaily){
   audio();daily=isDaily;R=daily?mk(hash(new Date().toISOString().slice(0,10))):Math.random;
-  reset();mode='play';$('ov').classList.add('hide');
+  reset();mode='play';view='play';$('ov').classList.add('hide');
   bonus(t().hint);
 }
 function launch(){
@@ -127,37 +175,52 @@ function die(c){
   for(let i=0;i<46;i++){const a=Math.random()*6.28,s=60+Math.random()*320;parts.push({x:P.x,y:P.y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,l:1,h:190+Math.random()*120,sz:2+Math.random()*3})}
   const nb=score>best&&!daily; if(nb){best=score;try{localStorage.setItem('oh_best',best)}catch(e){}}
   updBest();
+  // daily runs share one seed, so only normal runs go to the online leaderboard
+  sub=(!daily&&score>0)?{state:'idle',score,dur:Math.round(time)}:null;if(sub)submitScore();
   setTimeout(()=>showOver(nb),850);
 }
 function showOver(nb){
+  view='over';overNb=nb;
   card(`<h1 style="font-size:34px">${t().over}</h1>
    <p style="color:#9aa4d8">${t().cause[cause]}</p>
    <div class="big">${fa(score)}</div>
    <p>${nb?'<span style="color:#ff7ad9">'+t().newbest+'</span>':t().best+': '+fa(best)}${daily?' · '+t().dailyTag:''}</p>
+   <div class="st" id="st"></div>
    <button class="b" id="r">${t().again}</button>
+   <button class="b alt" id="l">${t().lb}</button>
    <button class="b alt" id="s">${t().share}</button>
    <button class="b alt" id="m">${t().menu}</button>`);
+  paintSub();
+  $('l').onclick=()=>showLB('over');
   $('r').onclick=()=>start(daily);
   $('s').onclick=async()=>{const x=t().shareTxt(score,daily);try{if(navigator.share)await navigator.share({text:x,url:location.href});else{await navigator.clipboard.writeText(x+' '+location.href);$('s').textContent=t().copied}}catch(e){}};
   $('m').onclick=menu;
 }
 function card(h){$('card').innerHTML=h;$('ov').classList.remove('hide')}
 function menu(){
-  mode='menu';
+  mode='menu';view='menu';
   R=Math.random;reset();
+  if(!uname)uname=defName();
   card(`<h1>${t().title}</h1><div class="sub">${t().sub}</div>
    <p>${t().how}</p><p style="font-size:13px;color:#8f99d6">${t().keys}</p>
+   <div class="lbl">${t().nameLbl}</div>
+   <input class="nm" id="nm" dir="auto" maxlength="30" autocomplete="off" spellcheck="false" value="${esc(uname)}">
    <button class="b" id="p">${t().play}</button>
-   <button class="b alt" id="d">${t().daily}</button>`);
-  $('p').onclick=()=>start(false);$('d').onclick=()=>start(true);
+   <button class="b alt" id="d">${t().daily}</button>
+   <button class="b alt" id="l">${t().lb}</button>`);
+  $('p').onclick=()=>{saveName($('nm').value);start(false)};
+  $('d').onclick=()=>{saveName($('nm').value);start(true)};
+  $('l').onclick=()=>{saveName($('nm').value);showLB('menu')};
 }
 
 /* ---------- input ---------- */
 function act(){audio();if(mode==='play')launch()}
 cv.addEventListener('pointerdown',e=>{e.preventDefault();act()});
-addEventListener('keydown',e=>{if(e.code==='Space'||e.code==='Enter'||e.code==='ArrowUp'){e.preventDefault();if(mode==='play')act();else if(!$('ov').classList.contains('hide')){const b=$('r')||$('p');b&&b.click()}}});
+addEventListener('keydown',e=>{
+  if(e.target&&e.target.tagName==='INPUT'){if(e.key==='Enter'&&$('p')){e.preventDefault();$('p').click()}return}
+  if(e.code==='Space'||e.code==='Enter'||e.code==='ArrowUp'){e.preventDefault();if(mode==='play')act();else if(!$('ov').classList.contains('hide')){const b=$('r')||$('p');b&&b.click()}}});
 $('mute').onclick=e=>{e.stopPropagation();muted=!muted;$('mute').textContent=muted?'🔇':'🔊'};
-$('lang').onclick=e=>{e.stopPropagation();lang=lang==='en'?'fa':'en';try{localStorage.setItem('oh_lang',lang)}catch(_){}applyLang();setScore(score);if(mode==='menu')menu();else if(mode==='dead')showOver(false)};
+$('lang').onclick=e=>{e.stopPropagation();lang=lang==='en'?'fa':'en';try{localStorage.setItem('oh_lang',lang)}catch(_){}if($('nm'))saveName($('nm').value);applyLang();setScore(score);if(view==='lb')showLB(lbFrom);else if(mode==='menu')menu();else if(mode==='dead')showOver(overNb)};
 for(const id of ['mute','lang'])$(id).addEventListener('pointerdown',e=>e.stopPropagation());
 
 /* ---------- update ---------- */
