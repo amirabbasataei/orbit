@@ -1,17 +1,21 @@
 // Usage:
-//   API_URL=https://your-api-host node build-worker.js [file.html]      (bash)
-//   $env:API_URL='https://your-api-host'; node build-worker.js orbit.html  (PowerShell)
+//   API_URL=https://your-api-host node build-worker.js [file.html] [out.js]      (bash)
+//   $env:API_URL='https://your-api-host'; node build-worker.js orbit.html        (PowerShell)
+//   node build-worker.js forest/index.html worker-forest.js
 //
-// Generates worker.js for ArvanCloud Edge Computing: serves the game HTML and proxies
-// /api/* to the leaderboard server (server/server.js). Only the public API URL is
-// embedded here - never database credentials.
+// Generates a worker for ArvanCloud Edge Computing: serves the game HTML (local
+// <script src> files are inlined) and proxies /api/* to the leaderboard server
+// (server/server.js). Only the public API URL is embedded here - never DB credentials.
 const fs = require("fs");
+const path = require("path");
 
 const file = process.argv[2] || "./orbit.html";
+const out = process.argv[3] || "./worker.js";
 const apiUrl = (process.env.API_URL || "").replace(/\/+$/, "");
-const html = fs.readFileSync(file, "utf8");
-
-if (!apiUrl) console.warn("WARNING: API_URL is not set - /api/* will answer 503 (the game still works, without the online leaderboard).");
+const html = fs.readFileSync(file, "utf8").replace(/<script src="([^":]+)"><\/script>/g, (tag, src) => {
+  const js = fs.readFileSync(path.join(path.dirname(file), src), "utf8");
+  return "<script>" + js.replace(/<\/script/gi, "<\\/script") + "</script>";
+});
 
 const worker = `
 const HTML = ${JSON.stringify(html)};
@@ -56,6 +60,6 @@ async function handle(request) {
 }
 `;
 
-fs.writeFileSync("./worker.js", worker);
+fs.writeFileSync(out, worker);
 
-console.log("Worker generated successfully from " + file + (apiUrl ? " (API: " + apiUrl + ")" : ""));
+console.log("Generated " + out + " from " + file + " (" + Math.round(worker.length / 1024) + " KB)");

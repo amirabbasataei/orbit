@@ -23,6 +23,8 @@ html,body{margin:0;height:100%;overflow:hidden;background:#1d140d;color:#fff8e6;
 #toast,#bar{z-index:4}
 #toast span{pointer-events:none}
 button{font-family:inherit}
+input.nm{pointer-events:auto;width:min(240px,80%);flex:none;font:inherit;font-size:16px;text-align:center;color:#fff;background:rgba(255,255,255,.09);border:2px solid rgba(255,230,170,.35);border-radius:14px;padding:8px 12px;outline:none;user-select:text;-webkit-user-select:text}
+input.nm:focus{border-color:#ffd166}
 .ui{position:fixed;pointer-events:none;z-index:2}
 .hide{display:none!important}
 #top{top:6px;left:6px;right:6px;display:flex;gap:6px;justify-content:space-between;align-items:flex-start;direction:ltr}
@@ -90,6 +92,8 @@ button{font-family:inherit}
 <div class="ov" id="start">
   <h1 data-i="title"></h1>
   <p data-i="sub"></p>
+  <div class="lbl" data-i="nameLbl"></div>
+  <input id="nm" class="nm" maxlength="14" dir="auto" autocomplete="off" spellcheck="false">
   <div class="lbl" data-i="howMany"></div>
   <div class="row" id="optBots"></div>
   <div class="lbl" data-i="cardsLbl"></div>
@@ -130,7 +134,7 @@ const THEMES = {
 const T = {
   fa: {
     title: "راز جنگل", sub:"توی دل جنگل قدم بزن! زیر هر درخت کهنسال یه تصویر پنهونه. یواشکی ببین، به خاطر بسپار و زودتر از بقیه به قلعه برس.",
-    howMany: "با چندتا ربات بازی می‌کنی؟", cardsLbl: "تصویر کارت‌ها", diffLbl: "سختی",
+    nameLbl: "اسمت چیه؟", howMany: "با چندتا ربات بازی می‌کنی؟", cardsLbl: "تصویر کارت‌ها", diffLbl: "سختی",
     treasure: "👑 گنج‌ها (کلاسیک)", animal: "🦌 حیوانات", easy: "آسان", normal: "معمولی", hard: "سخت",
     play: "شروع بازی", rulesBtn: "📖 قوانین", again: "یه دست دیگه", menu: "منوی اصلی", close: "فهمیدم!",
     seeks: "شاه دنبال اینه:", left: n => `${nf(n)} کارت در جاکارتی`,
@@ -168,7 +172,7 @@ const T = {
   },
   en: {
     title: "Forest Secret", sub:"Walk into the forest! A picture hides inside every ancient tree. Peek, remember, and race to the castle.",
-    howMany: "How many bots do you want to play against?", cardsLbl: "Card pictures", diffLbl: "Difficulty",
+    nameLbl: "Your name", howMany: "How many bots do you want to play against?", cardsLbl: "Card pictures", diffLbl: "Difficulty",
     treasure: "👑 Treasures (classic)", animal: "🦌 Animals", easy: "Easy", normal: "Normal", hard: "Hard",
     play: "Play", rulesBtn: "📖 Rules", again: "Play again", menu: "Main menu", close: "Got it!",
     seeks: "The King seeks:", left: n => `${n} cards in the holder`,
@@ -215,6 +219,21 @@ const DIFF = {
   hard:   { forget: .008, mistake: 0, deduce: true, card: .95, hint: false }
 };
 const $ = id => document.getElementById(id);
+
+/* ── player name: remembered on the device and saved to the online database ── */
+const API_BASE = "https://orbit-fa84565893-orbit.apps.ir-central1.arvancaas.ir";
+const cleanNm = v => Array.from(String(v || "").replace(/[<>&"'\u0000-\u001f\u007f​‍-‏‪-‮⁦-⁩﻿]/g, "").replace(/\s+/g, " ").trim()).slice(0, 14).join("");
+let userName = cleanNm(localStorage.getItem("ts_name"));
+function saveName() {
+  userName = cleanNm($("nm").value); $("nm").value = userName; localStorage.setItem("ts_name", userName);
+  if (userName.length < 2 || localStorage.getItem("ts_reg") === userName) return;
+  let id = localStorage.getItem("ts_pid");
+  if (!id) { id = "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, c => { const r = Math.random() * 16 | 0; return (c === "x" ? r : r & 3 | 8).toString(16); }); localStorage.setItem("ts_pid", id); }
+  const name = userName;
+  // score 0 stores the player without showing them on any leaderboard; never blocks the game
+  fetch(API_BASE + "/api/score", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id, username: name, score: 0, duration: 0 }) })
+    .then(r => { if (r.ok) localStorage.setItem("ts_reg", name); }).catch(() => {});
+}
 const itemIcon = i => THEMES[cfg.theme].icons[i];
 const itemName = i => THEMES[cfg.theme][lang][i];
 
@@ -1082,7 +1101,7 @@ addEventListener("resize", layout);
 
 /* ───────────────────────── HUD ───────────────────────── */
 let players = [], deck = [], items = [], claimed = [], cur = 0, over = true, runId = 0, turnNo = 0;
-const pname = p => t(p.key), plabel = p => `${p.emoji} ${pname(p)}`;
+const pname = p => !p.ai && userName ? userName : t(p.key), plabel = p => `${p.emoji} ${pname(p)}`;
 const hex = c => "#" + c.toString(16).padStart(6, "0");
 function renderHUD() {
   $("plist").innerHTML = players.map((p, i) => {
@@ -1672,6 +1691,7 @@ cv.addEventListener("pointerup", endPtr); cv.addEventListener("pointercancel", e
 cv.addEventListener("wheel", e => setZoom(zoom * (e.deltaY > 0 ? 1.07 : .935)), { passive: true });
 cv.addEventListener("dblclick", () => { userYaw = 0; userPitch = 0; setZoom(1); });
 addEventListener("keydown", e => {
+  if (e.target && e.target.tagName === "INPUT") { if (e.key === "Enter") $("play").click(); return; }
   if (e.key === "ArrowLeft") userYaw += .22; else if (e.key === "ArrowRight") userYaw -= .22;
   else if (e.key === "m" || e.key === "M") mapOpen() ? closeMap() : viewer && openMap();
   else if (e.key === "Escape") closeMap();
@@ -1692,11 +1712,12 @@ function applyLang() {
   $("bLang").textContent = lang === "fa" ? "EN" : "فا"; document.title = t("title");
   $("rulesList").innerHTML = t("rules").map(r => `<li>${r}</li>`).join("");
   const a = AUTHOR[lang] || AUTHOR.fa || AUTHOR.en; $("by").textContent = a ? t("by", a) : "";
+  $("nm").value = userName; $("nm").placeholder = t("you");
   buildMenu(); renderHUD(); numberSigns();
   if (deckMeshes.length) buildDeck3D();
   requestAnimationFrame(layout);
 }
-function toggleLang() { lang = lang === "fa" ? "en" : "fa"; localStorage.setItem("ts_lang", lang); applyLang(); }
+function toggleLang() { userName = cleanNm($("nm").value); localStorage.setItem("ts_name", userName); lang =lang === "fa" ? "en" : "fa"; localStorage.setItem("ts_lang", lang); applyLang(); }
 $("bLang").onclick = $("bLang2").onclick = toggleLang;
 $("bSnd").textContent = sndOn ? "🔊" : "🔇";
 $("bSnd").onclick = () => { sndOn = !sndOn; localStorage.setItem("ts_snd", sndOn ? "1" : "0"); $("bSnd").textContent = sndOn ? "🔊" : "🔇"; ensureAudio(); };
@@ -1704,7 +1725,7 @@ $("bHelp").onclick = $("bRules").onclick = () => $("rules").classList.remove("hi
 $("rulesOk").onclick = () => $("rules").classList.add("hide");
 function quitToMenu() { runId++; over = true; tweens.length = 0; pick = null; clearMarkers(); closeMap(); hideDice(); setBar(""); hideToast(); viewer = null; camOverride = null; camSnap = true; fadeEl().style.opacity = 0; $("end").classList.add("hide"); $("start").classList.remove("hide"); }
 $("bHome").onclick = quitToMenu;
-$("play").onclick = () => { ensureAudio(); sfx.click(); $("start").classList.add("hide"); newGame(); if (!localStorage.getItem("ts_seenRules2") && !DEBUG_AUTO) { localStorage.setItem("ts_seenRules2", 1); $("rules").classList.remove("hide"); } };
+$("play").onclick = () => { ensureAudio(); sfx.click(); saveName(); $("nm").blur();$("start").classList.add("hide"); newGame(); if (!localStorage.getItem("ts_seenRules2") && !DEBUG_AUTO) { localStorage.setItem("ts_seenRules2", 1); $("rules").classList.remove("hide"); } };
 $("again").onclick = () => { $("end").classList.add("hide"); newGame(); };
 $("toMenu").onclick = quitToMenu;
 const camIcon = () => $("bCam").textContent = camMode === "fp" ? "👁" : "🚶";
