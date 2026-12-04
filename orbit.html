@@ -89,7 +89,8 @@ try{best=+localStorage.getItem('oh_best')||0}catch(e){}
 const updBest=()=>{$('best').textContent=t().best+': '+fa(best)};
 
 /* ---------- online: username + score + leaderboard ---------- */
-const API_BASE=''; // '' = same origin (the Edge worker proxies /api/* to the leaderboard server)
+// Called directly from the browser (CORS): fetch from the Edge worker to the PaaS app times out.
+const API_BASE='https://orbit-fa84565893-orbit.apps.ir-central1.arvancaas.ir';
 const uuid=()=>crypto.randomUUID?crypto.randomUUID():'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g,c=>{const r=Math.random()*16|0;return(c==='x'?r:r&3|8).toString(16)});
 let pid='',uname='',view='menu',lbFrom='menu',overNb=false,lbTok=0,sub=null;
 try{pid=localStorage.getItem('oh_pid')||'';uname=localStorage.getItem('oh_name')||''}catch(e){}
