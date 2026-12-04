@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <meta name="theme-color" content="#1c2a10">
-<title>رازِ درخت‌ها</title>
+<title>راز جنگل</title>
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
 html,body{margin:0;height:100%;overflow:hidden;background:#1d140d;color:#fff8e6;font-family:Vazirmatn,Tahoma,"Segoe UI",system-ui,sans-serif;touch-action:none}
@@ -70,6 +70,7 @@ button{font-family:inherit}
 #rules ul{margin:6px 0;padding-inline-start:20px;line-height:1.9;font-size:14.5px}
 #rules li{margin-bottom:4px}
 #err{position:fixed;left:0;bottom:0;background:#b00;color:#fff;font:12px monospace;z-index:99;white-space:pre-wrap;max-height:40%;overflow:auto}
+@media (max-height:520px){.ov{gap:5px;padding:8px}.ov h1{font-size:30px}.ov p{font-size:12px;line-height:1.5;max-width:620px}.ov .lbl{margin-top:0;font-size:12px}.pick{padding:4px 12px;font-size:13px}.pick b{font-size:15px!important}.big{font-size:17px;padding:8px 32px;margin-top:2px}#tools{flex-direction:row;flex-wrap:wrap;max-width:132px}}
 </style>
 </head>
 <body>
@@ -106,13 +107,13 @@ button{font-family:inherit}
 <script>
 "use strict";
 /* =====================================================================
-   رازِ درخت‌ها — Tree Secrets
-   A 3D memory & race board game: peek under trees, remember the
+   راز جنگل — Forest Secret
+   A 3D walking memory & race game: peek into ancient trees, remember the
    pictures, and reach the castle to name where the King's card hides.
    ===================================================================== */
 
-// ── Credit line shown on the menu. Put the creator's name here. ──
-const AUTHOR = { fa: "", en: "" };
+// ── Credit line shown on the menu. ──
+const AUTHOR = { fa: "سنا حسینی", en: "Sana Hosseini" };
 
 const DEBUG_AUTO = /[?&]auto/.test(location.search);
 if (DEBUG_AUTO) { window.onerror = (m, s, l, c, e) => { const d = document.createElement("div"); d.id = "err"; d.textContent += m + " @" + l + ":" + c + "\n" + (e && e.stack || ""); document.body.appendChild(d); }; }
@@ -128,7 +129,7 @@ const THEMES = {
 };
 const T = {
   fa: {
-    title: "رازِ درخت‌ها", sub: "توی دل جنگل قدم بزن! زیر هر درخت کهنسال یه تصویر پنهونه. یواشکی ببین، به خاطر بسپار و زودتر از بقیه به قلعه برس.",
+    title: "راز جنگل", sub:"توی دل جنگل قدم بزن! زیر هر درخت کهنسال یه تصویر پنهونه. یواشکی ببین، به خاطر بسپار و زودتر از بقیه به قلعه برس.",
     howMany: "با چندتا ربات بازی می‌کنی؟", cardsLbl: "تصویر کارت‌ها", diffLbl: "سختی",
     treasure: "👑 گنج‌ها (کلاسیک)", animal: "🦌 حیوانات", easy: "آسان", normal: "معمولی", hard: "سخت",
     play: "شروع بازی", rulesBtn: "📖 قوانین", again: "یه دست دیگه", menu: "منوی اصلی", close: "فهمیدم!",
@@ -166,7 +167,7 @@ const T = {
     you: "تو", wizard: "جادوگر", fairy: "پری", knight: "شوالیه"
   },
   en: {
-    title: "Tree Secrets", sub: "Walk into the forest! A picture hides inside every ancient tree. Peek, remember, and race to the castle.",
+    title: "Forest Secret", sub:"Walk into the forest! A picture hides inside every ancient tree. Peek, remember, and race to the castle.",
     howMany: "How many bots do you want to play against?", cardsLbl: "Card pictures", diffLbl: "Difficulty",
     treasure: "👑 Treasures (classic)", animal: "🦌 Animals", easy: "Easy", normal: "Normal", hard: "Hard",
     play: "Play", rulesBtn: "📖 Rules", again: "Play again", menu: "Main menu", close: "Got it!",
@@ -835,7 +836,8 @@ const flags = [];
   add(new THREE.BoxGeometry(3.7, 4, .3), new THREE.MeshLambertMaterial({ map: woodTex, color: 0xa88a6a }), 0, 2, R - .4);
   for (const y of [.8, 2.1, 3.4]) add(new THREE.BoxGeometry(3.6, .16, .1), dark, 0, y, R - .22);
   add(new THREE.BoxGeometry(.1, 4, .1), dark, 0, 2, R - .22);
-  add(new THREE.CylinderGeometry(1.9, 1.9, .34, 20, 1, false, Math.PI / 2, Math.PI), dark, 0, 4, R - .4).rotation.set(-Math.PI / 2, 0, 0);
+  add(new THREE.CylinderGeometry(1.9, 1.9, .34, 20, 1, false, Math.PI / 2, Math.PI), dark, 0, 3.98, R + .37).rotation.set(Math.PI / 2, 0, 0);
+  g.children[g.children.length - 1].scale.z = .5;
   for (const s of [-1, 1]) { add(new THREE.BoxGeometry(1.05, 2.5, .08), new THREE.MeshLambertMaterial({ color: 0x8c2f2f }), s * 3.9, 3.4, R + .56); add(new THREE.BoxGeometry(.55, .55, .1), gold, s * 3.9, 3.9, R + .58).rotation.z = .785; const f = glow(0xffaa33, 1.6, .9); f.position.set(s * 2.35, 3, R + .8); g.add(f); }
   const n = nodes[CID]; g.rotation.y = Math.atan2(n.x - CASTLE.x, n.z - CASTLE.z); scene.add(g);
   blob(CASTLE.x * S, CASTLE.z * S, 24);
@@ -1101,7 +1103,7 @@ function kingPop() { $("king").classList.add("pop"); setTimeout(() => $("king").
 function setBar(html) { $("bar").innerHTML = html || ""; placeToast(); }
 
 /* ───────────────────────── markers, labels & picking ───────────────────────── */
-const markerGeo = new THREE.TorusGeometry(1.15, .12, 8, 32), beamGeo = new THREE.CylinderGeometry(.22, .55, 13, 10, 1, true), markers = [];
+const markerGeo = new THREE.TorusGeometry(.95, .09, 8, 32), beamGeo = new THREE.CylinderGeometry(.1, .26, 13, 10, 1, true), markers = [];
 beamGeo.translate(0, 6.5, 0);
 let pick = null; // {targets, dice, resolve}
 const LETTERS = ["★", "▲", "■", "●", "◆", "♥", "♣", "✚", "♠", "☀", "☂", "♫"];
@@ -1112,7 +1114,7 @@ function showMarkers(targets) {
     const g = new THREE.Group(); g.position.copy(targetPos(tg));
     const ring = new THREE.Mesh(markerGeo, new THREE.MeshBasicMaterial({ color: tg.color, transparent: true, opacity: .95, depthTest: false }));
     ring.rotation.x = -Math.PI / 2; ring.position.y = .25; ring.renderOrder = 6; if (tg.kind === "tree") ring.scale.setScalar(1.7);
-    const beam = new THREE.Mesh(beamGeo, new THREE.MeshBasicMaterial({ color: tg.color, transparent: true, opacity: .2, depthTest: false, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }));
+    const beam = new THREE.Mesh(beamGeo, new THREE.MeshBasicMaterial({ color: tg.color, transparent: true, opacity: .18, depthTest: false, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }));
     beam.renderOrder = 5; if (tg.kind === "tree") beam.scale.set(.6, 1, .6);
     g.add(ring, beam); scene.add(g);
     const el = document.createElement("button"); el.className = "tag" + (tg.kind === "tree" ? " tr" : ""); el.innerHTML = tg.label || ""; el.style.borderColor = hex(tg.color);
