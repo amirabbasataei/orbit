@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="fa" dir="rtl">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
@@ -59,7 +59,7 @@ const S={
  en:{title:'ORBIT HOPPER',sub:'One tap. Endless leaps.',how:'You circle a planet. <b>Tap</b> to launch in a straight line and get caught by the next one. Planets <b style="color:#ff7ad9">collapse</b> under you — hop fast, grab stars, dodge mines and don\'t hit a planet\'s core.',keys:'Tap / click / <span class="k">Space</span>',play:'Play',daily:'Daily challenge',best:'Best',score:'Score',over:'Game over',again:'Try again',share:'Share result',copied:'Copied ✓',menu:'Menu',nameLbl:'Your name',lb:'Leaderboard',back:'Back',loading:'Loading…',empty:'No scores yet — be the first!',lbFail:'Couldn\'t load the leaderboard.',saving:'Saving score…',rankIs:'Your rank:',saved:'Score saved ✓',saveFail:'Couldn\'t save your score.',retry:'Retry',pl:'Player',fast:'FAST HOP',star:'Star',hint:'Tap to launch!',newbest:'New best!',dailyTag:'Daily',cause:{collapse:'The planet collapsed.',core:'You crashed into a planet.',mine:'A mine got you.',lost:'Lost in space.'},shareTxt:(s,d)=>`🪐 Orbit Hopper${d?' (daily)':''} — I scored ${s}. Beat me!`,flip:'فارسی'},
  fa:{title:'مدار',sub:'یک تپ. جهش بی‌پایان.',how:'دور یک سیاره می‌چرخی. <b>تپ</b> کن تا مستقیم پرتاب شوی و سیاره‌ی بعدی تو را بگیرد. سیاره‌ها زیر پایت <b style="color:#ff7ad9">فرو می‌پاشند</b>؛ سریع بپر، ستاره جمع کن، از مین‌ها دوری کن و به هسته‌ی سیاره نخور.',keys:'تپ / کلیک / <span class="k">Space</span>',play:'شروع',daily:'چالش روزانه',best:'رکورد',score:'امتیاز',over:'باختی',again:'دوباره',share:'اشتراک‌گذاری',copied:'کپی شد ✓',menu:'منو',nameLbl:'نام شما',lb:'جدول رده‌بندی',back:'بازگشت',loading:'در حال بارگذاری…',empty:'هنوز امتیازی ثبت نشده؛ اولین نفر باش!',lbFail:'بارگذاری جدول ممکن نشد.',saving:'در حال ثبت امتیاز…',rankIs:'رتبه‌ی شما:',saved:'امتیاز ثبت شد ✓',saveFail:'ثبت امتیاز ناموفق بود.',retry:'تلاش دوباره',pl:'بازیکن',fast:'پرش سریع',star:'ستاره',hint:'تپ کن!',newbest:'رکورد جدید!',dailyTag:'روزانه',cause:{collapse:'سیاره فرو پاشید.',core:'به هسته‌ی سیاره خوردی.',mine:'مین منفجر شد.',lost:'در فضا گم شدی.'},shareTxt:(s,d)=>`🪐 مدار${d?' (روزانه)':''} — امتیازم ${s}. می‌تونی ببریم؟`,flip:'English'}
 };
-let lang=(navigator.language||'').startsWith('fa')?'fa':'en';
+let lang='fa'; // Persian by default; the player's own choice is remembered
 try{const l=localStorage.getItem('oh_lang');if(l)lang=l}catch(e){}
 const t=()=>S[lang];
 function applyLang(){document.documentElement.lang=lang;document.documentElement.dir=lang==='fa'?'rtl':'ltr';$('lang').textContent=t().flip;updBest();}
@@ -208,7 +208,9 @@ function menu(){
    <input class="nm" id="nm" dir="auto" maxlength="30" autocomplete="off" spellcheck="false" value="${esc(uname)}">
    <button class="b" id="p">${t().play}</button>
    <button class="b alt" id="d">${t().daily}</button>
-   <button class="b alt" id="l">${t().lb}</button>`);
+   <button class="b alt" id="l">${t().lb}</button>
+   <button class="b alt" id="lg" dir="auto">🌐 ${t().flip}</button>`);
+  $('lg').onclick=()=>$('lang').click(); // the top-bar button sits under the overlay, so the menu needs its own
   $('p').onclick=()=>{saveName($('nm').value);start(false)};
   $('d').onclick=()=>{saveName($('nm').value);start(true)};
   $('l').onclick=()=>{saveName($('nm').value);showLB('menu')};
