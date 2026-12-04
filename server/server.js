@@ -191,6 +191,13 @@ if (require.main === module) {
     allowedOrigin: process.env.ALLOWED_ORIGIN || '*',
     staticFile: process.env.SERVE_HTML ? path.resolve(process.env.SERVE_HTML) : null,
   });
-  const port = Number(process.env.PORT) || 8080;
-  http.createServer(handler).listen(port, () => console.log('Leaderboard API on :' + port));
+  // PORT may be a comma-separated list (e.g. "80,8080,8024") so the app answers on whichever
+  // port the platform's gateway forwards to.
+  const ports = String(process.env.PORT || '8080').split(',').map((s) => Number(s.trim())).filter(Boolean);
+  const server = http.createServer(handler);
+  for (const port of ports) {
+    const s = port === ports[0] ? server : http.createServer(handler);
+    s.on('error', (e) => console.error('[listen :' + port + ']', e.message));
+    s.listen(port, () => console.log('Leaderboard API on :' + port));
+  }
 }
